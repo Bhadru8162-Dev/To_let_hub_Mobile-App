@@ -8,7 +8,6 @@ import {
   TextInput,
   Image,
   TouchableOpacity,
-  Alert,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -23,75 +22,21 @@ const categories = [
 
 const budgetFilters = ["Any Budget", "Under ₹8k", "₹8k - ₹15k", "₹15k+"];
 
-const propertiesData = [
-  {
-    id: "1",
-    title: "Modern 2 BHK Apartment",
-    location: "Dilsukhnagar, Hyderabad",
-    price: 12000,
-    priceLabel: "₹12,000",
-    type: "Family",
-    bedrooms: "2 Beds",
-    bathrooms: "2 Baths",
-    area: "1,150 sq.ft",
-    featured: true,
-    image: "https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?w=800",
-  },
-  {
-    id: "2",
-    title: "Fully Furnished Room",
-    location: "LB Nagar, Hyderabad",
-    price: 6500,
-    priceLabel: "₹6,500",
-    type: "Bachelor",
-    bedrooms: "1 Bed",
-    bathrooms: "1 Bath",
-    area: "450 sq.ft",
-    featured: true,
-    image: "https://images.unsplash.com/photo-1616486338812-3dadae4b4ace?w=800",
-  },
-  {
-    id: "3",
-    title: "Spacious 3 BHK House",
-    location: "Jubilee Hills, Hyderabad",
-    price: 18000,
-    priceLabel: "₹18,000",
-    type: "Family",
-    bedrooms: "3 Beds",
-    bathrooms: "3 Baths",
-    area: "1,850 sq.ft",
-    featured: true,
-    image: "https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?w=800",
-  },
-  {
-    id: "4",
-    title: "Executive Mens & Womens PG",
-    location: "Madhapur, Hyderabad",
-    price: 7500,
-    priceLabel: "₹7,500",
-    type: "PG",
-    bedrooms: "2 Sharing",
-    bathrooms: "Attached",
-    area: "WiFi + Food",
-    featured: false,
-    image: "https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?w=800",
-  },
-];
-
-export default function HomeScreen({ user, onLogout }) {
+export default function HomeScreen({
+  user,
+  properties,
+  favorites,
+  onToggleFavorite,
+  onSelectProperty,
+  onOpenPostProperty,
+  onOpenProfile,
+}) {
   const [search, setSearch] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("All");
   const [selectedBudget, setSelectedBudget] = useState("Any Budget");
-  const [favorites, setFavorites] = useState([]);
   const [activeTab, setActiveTab] = useState("Home");
 
-  const toggleFavorite = (id) => {
-    setFavorites((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
-    );
-  };
-
-  const filteredProperties = propertiesData.filter((item) => {
+  const filteredProperties = properties.filter((item) => {
     const matchesSearch =
       item.title.toLowerCase().includes(search.toLowerCase()) ||
       item.location.toLowerCase().includes(search.toLowerCase());
@@ -112,13 +57,13 @@ export default function HomeScreen({ user, onLogout }) {
     return matchesSearch && matchesCategory && matchesBudget;
   });
 
-  const featuredList = propertiesData.filter((item) => item.featured);
+  const featuredList = properties.filter((item) => item.featured);
 
   return (
     <SafeAreaView style={styles.container}>
       <StatusBar backgroundColor="#0F172A" barStyle="light-content" />
 
-      {/* TOP APP HEADER */}
+      {/* TOP APP HEADER (Logout removed, Profile Avatar added) */}
       <View style={styles.topHeader}>
         <View style={styles.headerRow}>
           <View>
@@ -130,8 +75,10 @@ export default function HomeScreen({ user, onLogout }) {
             </Text>
           </View>
 
-          <TouchableOpacity style={styles.logoutPill} onPress={onLogout}>
-            <Text style={styles.logoutPillText}>Logout</Text>
+          <TouchableOpacity style={styles.profileAvatarBtn} onPress={onOpenProfile}>
+            <Text style={styles.profileAvatarText}>
+              {(user?.name || "U")[0].toUpperCase()}
+            </Text>
           </TouchableOpacity>
         </View>
 
@@ -156,7 +103,7 @@ export default function HomeScreen({ user, onLogout }) {
       <ScrollView showsVerticalScrollIndicator={false}>
         {activeTab !== "Saved" && (
           <>
-            {/* EXPLORE CATEGORIES GRID (Matching Web Layout) */}
+            {/* EXPLORE CATEGORIES GRID */}
             <View style={styles.section}>
               <View style={styles.sectionHeaderRow}>
                 <View>
@@ -213,7 +160,7 @@ export default function HomeScreen({ user, onLogout }) {
               </View>
             </View>
 
-            {/* FEATURED PROPERTIES HORIZONTAL CAROUSEL */}
+            {/* FEATURED PROPERTIES CAROUSEL */}
             <View style={styles.section}>
               <View style={styles.sectionHeaderRow}>
                 <View>
@@ -239,7 +186,12 @@ export default function HomeScreen({ user, onLogout }) {
                 {featuredList.map((item) => {
                   const isSaved = favorites.includes(item.id);
                   return (
-                    <View key={item.id} style={styles.featuredCard}>
+                    <TouchableOpacity
+                      key={item.id}
+                      style={styles.featuredCard}
+                      activeOpacity={0.9}
+                      onPress={() => onSelectProperty(item)}
+                    >
                       <View>
                         <Image
                           source={{ uri: item.image }}
@@ -250,7 +202,7 @@ export default function HomeScreen({ user, onLogout }) {
                         </View>
                         <TouchableOpacity
                           style={styles.heartCircle}
-                          onPress={() => toggleFavorite(item.id)}
+                          onPress={() => onToggleFavorite(item.id)}
                         >
                           <Text style={{ fontSize: 15 }}>
                             {isSaved ? "❤️" : "🤍"}
@@ -269,22 +221,14 @@ export default function HomeScreen({ user, onLogout }) {
                             {item.priceLabel}
                             <Text style={styles.featuredMonth}>/month</Text>
                           </Text>
-                          <TouchableOpacity
-                            style={styles.detailsPill}
-                            onPress={() =>
-                              Alert.alert(
-                                item.title,
-                                `Location: ${item.location}\nRent: ${item.priceLabel}/month`
-                              )
-                            }
-                          >
+                          <View style={styles.detailsPill}>
                             <Text style={styles.detailsPillText}>
                               View Details
                             </Text>
-                          </TouchableOpacity>
+                          </View>
                         </View>
                       </View>
-                    </View>
+                    </TouchableOpacity>
                   );
                 })}
               </ScrollView>
@@ -292,23 +236,21 @@ export default function HomeScreen({ user, onLogout }) {
 
             {/* NEARBY PROPERTIES CARD */}
             <View style={styles.nearbyCard}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.kicker}>NEARBY PROPERTIES</Text>
-                <Text style={styles.nearbyTitle}>
-                  Find a Home <Text style={{ color: "#1D4ED8" }}>Near You</Text>
+              <Text style={styles.kicker}>NEARBY PROPERTIES</Text>
+              <Text style={styles.nearbyTitle}>
+                Find a Home <Text style={{ color: "#1D4ED8" }}>Near You</Text>
+              </Text>
+              <Text style={styles.nearbySub}>
+                Explore rentals around your current Hyderabad area faster.
+              </Text>
+              <TouchableOpacity
+                style={styles.nearbyBtn}
+                onPress={() => setSearch("Hyderabad")}
+              >
+                <Text style={styles.nearbyBtnText}>
+                  📍 Explore Nearby Properties
                 </Text>
-                <Text style={styles.nearbySub}>
-                  Explore rentals around your current Hyderabad area faster.
-                </Text>
-                <TouchableOpacity
-                  style={styles.nearbyBtn}
-                  onPress={() => setSearch("Hyderabad")}
-                >
-                  <Text style={styles.nearbyBtnText}>
-                    📍 Explore Nearby Properties
-                  </Text>
-                </TouchableOpacity>
-              </View>
+              </TouchableOpacity>
             </View>
 
             {/* BUDGET FILTER PILLS */}
@@ -367,7 +309,12 @@ export default function HomeScreen({ user, onLogout }) {
             filteredProperties.map((item) => {
               const isSaved = favorites.includes(item.id);
               return (
-                <View key={item.id} style={styles.card}>
+                <TouchableOpacity
+                  key={item.id}
+                  style={styles.card}
+                  activeOpacity={0.92}
+                  onPress={() => onSelectProperty(item)}
+                >
                   <View>
                     <Image
                       source={{ uri: item.image }}
@@ -381,7 +328,7 @@ export default function HomeScreen({ user, onLogout }) {
                     </View>
                     <TouchableOpacity
                       style={styles.favBtn}
-                      onPress={() => toggleFavorite(item.id)}
+                      onPress={() => onToggleFavorite(item.id)}
                     >
                       <Text style={{ fontSize: 18 }}>
                         {isSaved ? "❤️" : "🤍"}
@@ -414,19 +361,14 @@ export default function HomeScreen({ user, onLogout }) {
 
                     <TouchableOpacity
                       style={styles.contactBtn}
-                      onPress={() =>
-                        Alert.alert(
-                          item.title,
-                          `Owner contact & enquiry screen coming next! Rent: ${item.priceLabel}/month`
-                        )
-                      }
+                      onPress={() => onSelectProperty(item)}
                     >
                       <Text style={styles.contactBtnText}>
                         View Details & Contact →
                       </Text>
                     </TouchableOpacity>
                   </View>
-                </View>
+                </TouchableOpacity>
               );
             })
           )}
@@ -441,12 +383,7 @@ export default function HomeScreen({ user, onLogout }) {
             </Text>
             <TouchableOpacity
               style={styles.bannerBtn}
-              onPress={() =>
-                Alert.alert(
-                  "Post Property",
-                  "Owner property listing form will be added in the next step!"
-                )
-              }
+              onPress={onOpenPostProperty}
             >
               <Text style={styles.bannerBtnText}>List Your Property →</Text>
             </TouchableOpacity>
@@ -488,28 +425,12 @@ export default function HomeScreen({ user, onLogout }) {
           </Text>
         </TouchableOpacity>
 
-        <TouchableOpacity
-          style={styles.navTab}
-          onPress={() =>
-            Alert.alert(
-              "Owner Dashboard",
-              "Property posting form will be connected with Firebase next!"
-            )
-          }
-        >
+        <TouchableOpacity style={styles.navTab} onPress={onOpenPostProperty}>
           <Text style={styles.navIcon}>➕</Text>
           <Text style={styles.navLabel}>Post Home</Text>
         </TouchableOpacity>
 
-        <TouchableOpacity
-          style={styles.navTab}
-          onPress={() =>
-            Alert.alert(
-              "My Profile",
-              `Name: ${user?.name}\nEmail: ${user?.email || "Registered User"}\nRole: ${user?.role}`
-            )
-          }
-        >
+        <TouchableOpacity style={styles.navTab} onPress={onOpenProfile}>
           <Text style={styles.navIcon}>👤</Text>
           <Text style={styles.navLabel}>Profile</Text>
         </TouchableOpacity>
@@ -540,15 +461,21 @@ const styles = StyleSheet.create({
     marginTop: 3,
     fontWeight: "600",
   },
-  logoutPill: {
-    backgroundColor: "rgba(239, 68, 68, 0.2)",
-    paddingHorizontal: 12,
-    paddingVertical: 6,
+  profileAvatarBtn: {
+    width: 40,
+    height: 40,
     borderRadius: 20,
-    borderWidth: 1,
-    borderColor: "#EF4444",
+    backgroundColor: "#1D4ED8",
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1.5,
+    borderColor: "#60A5FA",
   },
-  logoutPillText: { color: "#FCA5A5", fontSize: 11, fontWeight: "800" },
+  profileAvatarText: {
+    color: "#FFFFFF",
+    fontSize: 16,
+    fontWeight: "900",
+  },
   searchBar: {
     flexDirection: "row",
     alignItems: "center",
