@@ -9,21 +9,40 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-export default function LoginScreen({ onNavigate, onAuthSuccess }) {
-  const [email, setEmail] = useState("");
+export default function LoginScreen({
+  onNavigate,
+  onAuthSuccess,
+  registeredUsers,
+}) {
+  const [emailOrPhone, setEmailOrPhone] = useState("");
   const [password, setPassword] = useState("");
 
   const handleLogin = () => {
-    if (!email.trim() || !password.trim()) {
-      Alert.alert("Missing Fields", "Please enter your email and password.");
+    const cleanInput = emailOrPhone.trim().toLowerCase();
+
+    if (!cleanInput || !password.trim()) {
+      Alert.alert(
+        "Missing Fields",
+        "Please enter your registered email/phone and password."
+      );
       return;
     }
 
-    onAuthSuccess({
-      name: email.split("@")[0],
-      email,
-      role: "Tenant",
-    });
+    const matchedUser = registeredUsers.find(
+      (u) =>
+        (u.email.toLowerCase() === cleanInput || u.phone === cleanInput) &&
+        u.password === password
+    );
+
+    if (!matchedUser) {
+      Alert.alert(
+        "Login Failed ❌",
+        "Invalid credentials or account not registered yet. Please register with OTP first."
+      );
+      return;
+    }
+
+    onAuthSuccess(matchedUser);
   };
 
   return (
@@ -35,17 +54,16 @@ export default function LoginScreen({ onNavigate, onAuthSuccess }) {
 
         <Text style={styles.title}>Welcome Back</Text>
         <Text style={styles.subtitle}>
-          Sign in to access ToLetHub rental listings.
+          Sign in with your verified ToLetHub account.
         </Text>
 
-        <Text style={styles.label}>Email Address</Text>
+        <Text style={styles.label}>Email Address or Mobile Number</Text>
         <TextInput
           style={styles.input}
-          placeholder="example@email.com"
-          keyboardType="email-address"
+          placeholder="Enter registered email or phone"
           autoCapitalize="none"
-          value={email}
-          onChangeText={setEmail}
+          value={emailOrPhone}
+          onChangeText={setEmailOrPhone}
         />
 
         <Text style={styles.label}>Password</Text>
@@ -66,7 +84,8 @@ export default function LoginScreen({ onNavigate, onAuthSuccess }) {
           onPress={() => onNavigate("register")}
         >
           <Text style={styles.switchText}>
-            Don't have an account? <Text style={styles.switchLink}>Register</Text>
+            Don't have an account?{" "}
+            <Text style={styles.switchLink}>Register with OTP</Text>
           </Text>
         </TouchableOpacity>
       </View>

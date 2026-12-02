@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { Alert } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import LandingScreen from "./screens/LandingScreen";
 import RegisterScreen from "./screens/RegisterScreen";
@@ -77,11 +78,22 @@ const initialProperties = [
 
 export default function App() {
   const [currentScreen, setCurrentScreen] = useState("landing");
+  const [registeredUsers, setRegisteredUsers] = useState([]);
   const [user, setUser] = useState(null);
   const [properties, setProperties] = useState(initialProperties);
   const [favorites, setFavorites] = useState([]);
   const [selectedProperty, setSelectedProperty] = useState(null);
   const [myListingsCount, setMyListingsCount] = useState(0);
+
+  const handleRegisterAccount = (newUser) => {
+    setRegisteredUsers((prev) => [...prev, newUser]);
+    setUser(newUser);
+    setCurrentScreen("home");
+    Alert.alert(
+      "Account Verified! 🎉",
+      `Welcome to ToLetHub, ${newUser.name}! Your account is active.`
+    );
+  };
 
   const handleAuthSuccess = (userData) => {
     setUser(userData);
@@ -161,7 +173,6 @@ export default function App() {
           onSelectProperty={handleSelectProperty}
           onOpenPostProperty={() => setCurrentScreen("post")}
           onOpenProfile={() => setCurrentScreen("profile")}
-          onLogout={handleLogout}
         />
       );
     }
@@ -170,7 +181,8 @@ export default function App() {
       return (
         <RegisterScreen
           onNavigate={setCurrentScreen}
-          onAuthSuccess={handleAuthSuccess}
+          onRegisterAccount={handleRegisterAccount}
+          existingUsers={registeredUsers}
         />
       );
     }
@@ -180,6 +192,7 @@ export default function App() {
         <LoginScreen
           onNavigate={setCurrentScreen}
           onAuthSuccess={handleAuthSuccess}
+          registeredUsers={registeredUsers}
         />
       );
     }
