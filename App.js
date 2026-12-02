@@ -1,6 +1,20 @@
-import React, { useState } from "react";
-import { Alert } from "react-native";
+import React, { useState, useEffect } from "react";
+import { View, ActivityIndicator } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import { onAuthStateChanged, signOut } from "firebase/auth";
+import {
+  collection,
+  addDoc,
+  onSnapshot,
+  query,
+  orderBy,
+  doc,
+  getDoc,
+  updateDoc,
+  serverTimestamp,
+} from "firebase/firestore";
+import { auth, db } from "./firebaseConfig";
+
 import LandingScreen from "./screens/LandingScreen";
 import RegisterScreen from "./screens/RegisterScreen";
 import LoginScreen from "./screens/LoginScreen";
@@ -9,9 +23,9 @@ import PropertyDetailsScreen from "./screens/PropertyDetailsScreen";
 import PostPropertyScreen from "./screens/PostPropertyScreen";
 import ProfileScreen from "./screens/ProfileScreen";
 
-const initialProperties = [
+const starterProperties = [
   {
-    id: "1",
+    id: "starter-1",
     title: "Modern 2 BHK Apartment",
     location: "Dilsukhnagar, Hyderabad",
     price: 12000,
@@ -27,7 +41,7 @@ const initialProperties = [
     image: "https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?w=800",
   },
   {
-    id: "2",
+    id: "starter-2",
     title: "Fully Furnished Room",
     location: "LB Nagar, Hyderabad",
     price: 6500,
@@ -43,7 +57,7 @@ const initialProperties = [
     image: "https://images.unsplash.com/photo-1616486338812-3dadae4b4ace?w=800",
   },
   {
-    id: "3",
+    id: "starter-3",
     title: "Spacious 3 BHK House",
     location: "Jubilee Hills, Hyderabad",
     price: 18000,
@@ -59,7 +73,7 @@ const initialProperties = [
     image: "https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?w=800",
   },
   {
-    id: "4",
+    id: "starter-4",
     title: "Executive Mens & Womens PG",
     location: "Madhapur, Hyderabad",
     price: 7500,
@@ -78,29 +92,73 @@ const initialProperties = [
 
 export default function App() {
   const [currentScreen, setCurrentScreen] = useState("landing");
-  const [registeredUsers, setRegisteredUsers] = useState([]);
   const [user, setUser] = useState(null);
-  const [properties, setProperties] = useState(initialProperties);
+  const [authLoading, setAuthLoading] = useState(true);
+  const [properties, setProperties] = useState(starterProperties);
   const [favorites, setFavorites] = useState([]);
   const [selectedProperty, setSelectedProperty] = useState(null);
-  const [myListingsCount, setMyListingsCount] = useState(0);
 
-  const handleRegisterAccount = (newUser) => {
-    setRegisteredUsers((prev) => [...prev, newUser]);
-    setUser(newUser);
-    setCurrentScreen("home");
-    Alert.alert(
-      "Account Verified! 🎉",
-      `Welcome to ToLetHub, ${newUser.name}! Your account is active.`
+  // 1. Listen for Firebase Auth session persistence
+  useEffect(() => {
+    const unsubscribeAuth = onAuthStateChanged(auth, async (firebaseUser) => {
+      if (firebaseUser) {
+        try {
+          const userSnap = await getDoc(doc(db, "users", firebaseUser.uid));
+          if (userSnap.exists()) {
+            setUser({ uid: firebaseUser.uid, ...userSnap.data() });
+          } else {
+            setUser({
+              uid: firebaseUser.uid,
+              name: firebaseUser.displayName || "ToLetHub User",
+              email: firebaseUser.email,
+              phone: "",
+              role: "Tenant",
+            });
+          }
+          setCurrentScreen("home");
+        } catch (err) {
+          console.log("Error loading user profile:", err);
+        }
+      } else {
+        setUser(null);
+      }
+      setAuthLoading(false);
+    });
+
+    return () => unsubscribeAuth();
+  }, []);
+
+  // 2. Real-time listener for Cloud Firestore properties
+  useEffect(() => {
+    const q = query(collection(db, "properties"), orderBy("createdAt", "desc"));
+    const unsubscribeProps = onSnapshot(
+      q,
+      (snapshot) => {
+        const cloudListings = snapshot.docs.map((docItem) => ({
+          id: docItem.id,
+          ...docItem.data(),
+        }));
+        setProperties([...cloudListings, ...starterProperties]);
+      },
+      (error) => {
+        console.log("Firestore properties listener:", error);
+      }
     );
-  };
+
+    return () => unsubscribeProps();
+  }, []);
 
   const handleAuthSuccess = (userData) => {
     setUser(userData);
     setCurrentScreen("home");
   };
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    try {
+      await signOut(auth);
+    } catch (err) {
+      console.log("Sign out error:", err);
+    }
     setUser(null);
     setSelectedProperty(null);
     setCurrentScreen("landing");
@@ -117,15 +175,52 @@ export default function App() {
     setCurrentScreen("details");
   };
 
-  const handleAddProperty = (newProperty) => {
-    setProperties((prev) => [newProperty, ...prev]);
-    setMyListingsCount((prev) => prev + 1);
+  const handleAddProperty = async (newProperty) => {
+    try {
+      const { id, ...propertyPayload } = newProperty;
+      await addDoc(collection(db, "properties"), {
+        ...propertyPayload,
+        ownerId: user?.uid || "anonymous",
+        createdAt: serverTimestamp(),
+      });
+    } catch (err) {
+      console.log("Error saving property to Firestore:", err);
+      setProperties((prev) => [newProperty, ...prev]);
+    }
     setCurrentScreen("home");
   };
 
-  const handleSwitchRole = (newRole) => {
+  const handleSwitchRole = async (newRole) => {
     setUser((prev) => (prev ? { ...prev, role: newRole } : prev));
+    if (user?.uid) {
+      try {
+        await updateDoc(doc(db, "users", user.uid), { role: newRole });
+      } catch (err) {
+        console.log("Error updating role in Firestore:", err);
+      }
+    }
   };
+
+  const myListingsCount = properties.filter(
+    (p) => user?.uid && p.ownerId === user.uid
+  ).length;
+
+  if (authLoading) {
+    return (
+      <SafeAreaProvider>
+        <View
+          style={{
+            flex: 1,
+            justifyContent: "center",
+            alignItems: "center",
+            backgroundColor: "#0F172A",
+          }}
+        >
+          <ActivityIndicator size="large" color="#3B82F6" />
+        </View>
+      </SafeAreaProvider>
+    );
+  }
 
   const renderScreen = () => {
     if (user) {
@@ -181,8 +276,7 @@ export default function App() {
       return (
         <RegisterScreen
           onNavigate={setCurrentScreen}
-          onRegisterAccount={handleRegisterAccount}
-          existingUsers={registeredUsers}
+          onAuthSuccess={handleAuthSuccess}
         />
       );
     }
@@ -192,7 +286,6 @@ export default function App() {
         <LoginScreen
           onNavigate={setCurrentScreen}
           onAuthSuccess={handleAuthSuccess}
-          registeredUsers={registeredUsers}
         />
       );
     }

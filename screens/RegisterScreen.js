@@ -7,24 +7,25 @@ import {
   TouchableOpacity,
   ScrollView,
   Alert,
+  ActivityIndicator,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { createUserWithEmailAndPassword, updateProfile } from "firebase/auth";
+import { doc, setDoc, serverTimestamp } from "firebase/firestore";
+import { auth, db } from "../firebaseConfig";
 
-export default function RegisterScreen({
-  onNavigate,
-  onRegisterAccount,
-  existingUsers,
-}) {
+export default function RegisterScreen({ onNavigate, onAuthSuccess }) {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
   const [role, setRole] = useState("Tenant");
 
-  // OTP States
+  // OTP & Loading States
   const [otpSent, setOtpSent] = useState(false);
   const [generatedOtp, setGeneratedOtp] = useState("");
   const [enteredOtp, setEnteredOtp] = useState("");
+  const [loading, setLoading] = useState(false);
 
   const handleSendOtp = () => {
     const cleanEmail = email.trim().toLowerCase();
@@ -56,18 +57,6 @@ export default function RegisterScreen({
       return;
     }
 
-    const alreadyExists = existingUsers.some(
-      (u) => u.email.toLowerCase() === cleanEmail || u.phone === cleanPhone
-    );
-    if (alreadyExists) {
-      Alert.alert(
-        "Account Already Exists",
-        "This email or phone number is already registered. Please login instead."
-      );
-      return;
-    }
-
-    // Generate a 6-digit OTP
     const code = Math.floor(100000 + Math.random() * 900000).toString();
     setGeneratedOtp(code);
     setOtpSent(true);
@@ -75,11 +64,11 @@ export default function RegisterScreen({
 
     Alert.alert(
       "OTP Sent! 📩",
-      `Your 6-digit verification code is: ${code}\n\n(Demo mode: In production, this sends via SMS/Email)`
+      `Your 6-digit verification code is: ${code}\n\nEnter this code below to verify and save your account.`
     );
   };
 
-  const handleVerifyAndRegister = () => {
+  const handleVerifyAndRegister = async () => {
     if (enteredOtp.trim() !== generatedOtp) {
       Alert.alert(
         "Invalid OTP ❌",
@@ -88,15 +77,49 @@ export default function RegisterScreen({
       return;
     }
 
-    const newUser = {
-      name: name.trim(),
-      email: email.trim().toLowerCase(),
-      phone: phone.replace(/[^0-9]/g, ""),
-      password: password,
-      role,
-    };
+    setLoading(true);
+    const cleanEmail = email.trim().toLowerCase();
+    const cleanPhone = phone.replace(/[^0-9]/g, "");
 
-    onRegisterAccount(newUser);
+    try {
+      // 1. Create account in Firebase Authentication
+      const userCredential = await createUserWithEmailAndPassword(
+        auth,
+        cleanEmail,
+        password
+      );
+      const firebaseUser = userCredential.user;
+
+      await updateProfile(firebaseUser, { displayName: name.trim() });
+
+      // 2. Save full user profile in Cloud Firestore
+      const profileData = {
+        uid: firebaseUser.uid,
+        name: name.trim(),
+        email: cleanEmail,
+        phone: cleanPhone,
+        role: role,
+        createdAt: serverTimestamp(),
+      };
+
+      await setDoc(doc(db, "users", firebaseUser.uid), profileData);
+
+      setLoading(false);
+      Alert.alert(
+        "Account Verified! 🎉",
+        `Welcome to ToLetHub, ${name.trim()}! Your account is now saved in the cloud.`
+      );
+      onAuthSuccess(profileData);
+    } catch (error) {
+      setLoading(false);
+      let message = error.message;
+      if (error.code === "auth/email-already-in-use") {
+        message = "This email is already registered. Please login instead.";
+      } else if (error.code === "auth/weak-password") {
+        message = "Password should be at least 6 characters.";
+      }
+      Alert.alert("Registration Failed", message);
+    }
   };
 
   return (
@@ -108,7 +131,7 @@ export default function RegisterScreen({
 
         <Text style={styles.title}>Create Account</Text>
         <Text style={styles.subtitle}>
-          Verify your mobile/email with OTP to join ToLetHub Hyderabad.
+          Verify with OTP to create your permanent ToLetHub account.
         </Text>
 
         {/* ROLE SELECTOR */}
@@ -193,7 +216,8 @@ export default function RegisterScreen({
           <View style={styles.otpBox}>
             <Text style={styles.otpTitle}>Enter 6-Digit Verification OTP</Text>
             <Text style={styles.otpHint}>
-              Sent to +91 {phone} • Demo Code: <Text style={{ fontWeight: "900" }}>{generatedOtp}</Text>
+              Sent to +91 {phone} • Code:{" "}
+              <Text style={{ fontWeight: "900" }}>{generatedOtp}</Text>
             </Text>
 
             <TextInput
@@ -203,21 +227,32 @@ export default function RegisterScreen({
               maxLength={6}
               value={enteredOtp}
               onChangeText={setEnteredOtp}
+              editable={!loading}
             />
 
             <TouchableOpacity
-              style={styles.verifyButton}
+              style={[styles.verifyButton, loading && { opacity: 0.7 }]}
               onPress={handleVerifyAndRegister}
+              disabled={loading}
             >
-              <Text style={styles.submitText}>Verify OTP & Create Account ✓</Text>
+              {loading ? (
+                <ActivityIndicator color="#FFFFFF" />
+              ) : (
+                <Text style={styles.submitText}>
+                  Verify OTP & Create Account ✓
+                </Text>
+              )}
             </TouchableOpacity>
 
             <View style={styles.otpActionsRow}>
-              <TouchableOpacity onPress={handleSendOtp}>
+              <TouchableOpacity onPress={handleSendOtp} disabled={loading}>
                 <Text style={styles.resendText}>Resend OTP</Text>
               </TouchableOpacity>
 
-              <TouchableOpacity onPress={() => setOtpSent(false)}>
+              <TouchableOpacity
+                onPress={() => setOtpSent(false)}
+                disabled={loading}
+              >
                 <Text style={styles.editText}>Edit Details</Text>
               </TouchableOpacity>
             </View>

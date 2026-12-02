@@ -6,43 +6,70 @@ import {
   TextInput,
   TouchableOpacity,
   Alert,
+  ActivityIndicator,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { signInWithEmailAndPassword } from "firebase/auth";
+import { doc, getDoc } from "firebase/firestore";
+import { auth, db } from "../firebaseConfig";
 
-export default function LoginScreen({
-  onNavigate,
-  onAuthSuccess,
-  registeredUsers,
-}) {
-  const [emailOrPhone, setEmailOrPhone] = useState("");
+export default function LoginScreen({ onNavigate, onAuthSuccess }) {
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [loading, setLoading] = useState(false);
 
-  const handleLogin = () => {
-    const cleanInput = emailOrPhone.trim().toLowerCase();
+  const handleLogin = async () => {
+    const cleanEmail = email.trim().toLowerCase();
 
-    if (!cleanInput || !password.trim()) {
+    if (!cleanEmail || !password.trim()) {
       Alert.alert(
         "Missing Fields",
-        "Please enter your registered email/phone and password."
+        "Please enter your registered email and password."
       );
       return;
     }
 
-    const matchedUser = registeredUsers.find(
-      (u) =>
-        (u.email.toLowerCase() === cleanInput || u.phone === cleanInput) &&
-        u.password === password
-    );
-
-    if (!matchedUser) {
-      Alert.alert(
-        "Login Failed ❌",
-        "Invalid credentials or account not registered yet. Please register with OTP first."
+    setLoading(true);
+    try {
+      // 1. Verify credentials with Firebase Authentication
+      const userCredential = await signInWithEmailAndPassword(
+        auth,
+        cleanEmail,
+        password
       );
-      return;
-    }
+      const firebaseUser = userCredential.user;
 
-    onAuthSuccess(matchedUser);
+      // 2. Fetch user's saved profile from Cloud Firestore
+      const userDoc = await getDoc(doc(db, "users", firebaseUser.uid));
+
+      let userData = {
+        uid: firebaseUser.uid,
+        name: firebaseUser.displayName || cleanEmail.split("@")[0],
+        email: firebaseUser.email,
+        phone: "",
+        role: "Tenant",
+      };
+
+      if (userDoc.exists()) {
+        userData = { ...userData, ...userDoc.data() };
+      }
+
+      setLoading(false);
+      onAuthSuccess(userData);
+    } catch (error) {
+      setLoading(false);
+      let message = "Invalid email or password. Please try again.";
+      if (
+        error.code === "auth/user-not-found" ||
+        error.code === "auth/invalid-credential"
+      ) {
+        message =
+          "Account not found or wrong password. Please check your details or register first.";
+      } else if (error.code === "auth/invalid-email") {
+        message = "Please enter a valid email address.";
+      }
+      Alert.alert("Login Failed ❌", message);
+    }
   };
 
   return (
@@ -57,13 +84,15 @@ export default function LoginScreen({
           Sign in with your verified ToLetHub account.
         </Text>
 
-        <Text style={styles.label}>Email Address or Mobile Number</Text>
+        <Text style={styles.label}>Registered Email Address</Text>
         <TextInput
           style={styles.input}
-          placeholder="Enter registered email or phone"
+          placeholder="example@email.com"
+          keyboardType="email-address"
           autoCapitalize="none"
-          value={emailOrPhone}
-          onChangeText={setEmailOrPhone}
+          value={email}
+          onChangeText={setEmail}
+          editable={!loading}
         />
 
         <Text style={styles.label}>Password</Text>
@@ -73,10 +102,19 @@ export default function LoginScreen({
           secureTextEntry
           value={password}
           onChangeText={setPassword}
+          editable={!loading}
         />
 
-        <TouchableOpacity style={styles.submitButton} onPress={handleLogin}>
-          <Text style={styles.submitText}>Login →</Text>
+        <TouchableOpacity
+          style={[styles.submitButton, loading && { opacity: 0.7 }]}
+          onPress={handleLogin}
+          disabled={loading}
+        >
+          {loading ? (
+            <ActivityIndicator color="#FFFFFF" />
+          ) : (
+            <Text style={styles.submitText}>Login →</Text>
+          )}
         </TouchableOpacity>
 
         <TouchableOpacity
