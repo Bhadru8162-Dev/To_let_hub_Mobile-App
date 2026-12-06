@@ -64,6 +64,14 @@ export default function LandingScreen({ onNavigate }) {
     subtitle: "",
   });
 
+  const goToPage = (screenName) => {
+    setMenuOpen(false);
+    setAuthModal({ visible: false, title: "", subtitle: "" });
+    if (typeof onNavigate === "function") {
+      onNavigate(screenName);
+    }
+  };
+
   const scrollToSection = (key) => {
     setMenuOpen(false);
     if (key === "home") {
@@ -83,11 +91,6 @@ export default function LandingScreen({ onNavigate }) {
 
   const closeAuthModal = () => {
     setAuthModal({ visible: false, title: "", subtitle: "" });
-  };
-
-  const handleAuthChoice = (screen) => {
-    closeAuthModal();
-    onNavigate(screen);
   };
 
   const toggleFavorite = (id) => {
@@ -119,7 +122,7 @@ export default function LandingScreen({ onNavigate }) {
           onPress={() => scrollToSection("home")}
         >
           <View style={styles.logoIcon}>
-            <Text style={{ fontSize: 18 }}>🏠</Text>
+            <Text style={{ fontSize: 17 }}>🏠</Text>
           </View>
           <View>
             <Text style={styles.logoTitle}>ToLetHub</Text>
@@ -129,11 +132,12 @@ export default function LandingScreen({ onNavigate }) {
 
         <View style={styles.headerRight}>
           <Pressable
-            onPress={() => onNavigate("login")}
+            onPress={() => goToPage("login")}
+            hitSlop={8}
             style={({ hovered, pressed }) => [
               styles.loginBtn,
               hovered && styles.loginBtnHover,
-              pressed && { opacity: 0.85 },
+              pressed && { opacity: 0.8 },
             ]}
           >
             {({ hovered }) => (
@@ -146,7 +150,8 @@ export default function LandingScreen({ onNavigate }) {
           </Pressable>
 
           <Pressable
-            onPress={() => onNavigate("register")}
+            onPress={() => goToPage("register")}
+            hitSlop={8}
             style={({ hovered, pressed }) => [
               styles.signupBtn,
               hovered && styles.signupBtnHover,
@@ -158,6 +163,7 @@ export default function LandingScreen({ onNavigate }) {
 
           <Pressable
             onPress={() => setMenuOpen(!menuOpen)}
+            hitSlop={8}
             style={({ hovered }) => [
               styles.menuToggle,
               hovered && { backgroundColor: "#1E293B" },
@@ -192,13 +198,13 @@ export default function LandingScreen({ onNavigate }) {
 
           <View style={styles.drawerAuthRow}>
             <Pressable
-              onPress={() => handleAuthChoice("login")}
+              onPress={() => goToPage("login")}
               style={styles.drawerLoginBtn}
             >
               <Text style={styles.loginBtnText}>Login</Text>
             </Pressable>
             <Pressable
-              onPress={() => handleAuthChoice("register")}
+              onPress={() => goToPage("register")}
               style={styles.drawerSignupBtn}
             >
               <Text style={styles.signupBtnText}>Sign Up</Text>
@@ -305,6 +311,12 @@ export default function LandingScreen({ onNavigate }) {
           ].map((stat) => (
             <Pressable
               key={stat.label}
+              onPress={() =>
+                openAuthModal(
+                  `${stat.num} ${stat.label}`,
+                  "Login or sign up to explore verified listings and owner contacts on ToLetHub."
+                )
+              }
               style={({ hovered }) => [
                 styles.statCard,
                 hovered && styles.statCardHover,
@@ -390,7 +402,10 @@ export default function LandingScreen({ onNavigate }) {
               }}
               style={({ hovered }) => [
                 styles.viewAllBtn,
-                hovered && { backgroundColor: "#2563EB", borderColor: "#2563EB" },
+                hovered && {
+                  backgroundColor: "#2563EB",
+                  borderColor: "#2563EB",
+                },
               ]}
             >
               {({ hovered }) => (
@@ -538,7 +553,7 @@ export default function LandingScreen({ onNavigate }) {
           </Text>
 
           <Pressable
-            onPress={() => onNavigate("register")}
+            onPress={() => goToPage("register")}
             style={({ hovered, pressed }) => [
               styles.primaryBtn,
               hovered && { backgroundColor: "#1D4ED8" },
@@ -582,8 +597,14 @@ export default function LandingScreen({ onNavigate }) {
             <View style={styles.footerCol}>
               <Text style={styles.footerColTitle}>For Tenants</Text>
               {[
-                { label: "Find Properties", action: () => scrollToSection("properties") },
-                { label: "Search Nearby", action: () => scrollToSection("nearby") },
+                {
+                  label: "Find Properties",
+                  action: () => scrollToSection("properties"),
+                },
+                {
+                  label: "Search Nearby",
+                  action: () => scrollToSection("nearby"),
+                },
                 {
                   label: "Favorites",
                   action: () =>
@@ -633,7 +654,7 @@ export default function LandingScreen({ onNavigate }) {
               ].map((item) => (
                 <Pressable
                   key={item.label}
-                  onPress={() => onNavigate(item.screen)}
+                  onPress={() => goToPage(item.screen)}
                   style={({ hovered }) => [
                     styles.footerLinkWrap,
                     hovered && styles.footerLinkHover,
@@ -739,7 +760,7 @@ export default function LandingScreen({ onNavigate }) {
             <Text style={styles.modalSubtitle}>{authModal.subtitle}</Text>
 
             <Pressable
-              onPress={() => handleAuthChoice("register")}
+              onPress={() => goToPage("register")}
               style={({ hovered, pressed }) => [
                 styles.modalPrimaryBtn,
                 hovered && { backgroundColor: "#1D4ED8" },
@@ -750,7 +771,7 @@ export default function LandingScreen({ onNavigate }) {
             </Pressable>
 
             <Pressable
-              onPress={() => handleAuthChoice("login")}
+              onPress={() => goToPage("login")}
               style={({ hovered, pressed }) => [
                 styles.modalSecondaryBtn,
                 hovered && { backgroundColor: "#0F172A" },
@@ -788,36 +809,48 @@ const styles = StyleSheet.create({
     alignItems: "center",
     borderBottomWidth: 1,
     borderBottomColor: "#1E293B",
+    zIndex: 20,
   },
-  logo: { flexDirection: "row", alignItems: "center", gap: 8 },
+  logo: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    flexShrink: 1,
+  },
   logoIcon: {
-    width: 36,
-    height: 36,
+    width: 34,
+    height: 34,
     borderRadius: 10,
     backgroundColor: "#1E293B",
     alignItems: "center",
     justifyContent: "center",
   },
-  logoTitle: { color: "#FFFFFF", fontSize: 17, fontWeight: "900" },
-  logoSub: { color: "#94A3B8", fontSize: 10, fontWeight: "600" },
-  headerRight: { flexDirection: "row", alignItems: "center", gap: 6 },
+  logoTitle: { color: "#FFFFFF", fontSize: 16, fontWeight: "900" },
+  logoSub: { color: "#94A3B8", fontSize: 9.5, fontWeight: "600" },
+  headerRight: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    zIndex: 30,
+  },
   loginBtn: {
     paddingHorizontal: 11,
-    paddingVertical: 7,
+    paddingVertical: 8,
     borderRadius: 8,
     borderWidth: 1,
     borderColor: "#334155",
+    backgroundColor: "#0F172A",
   },
   loginBtnHover: { backgroundColor: "#1E293B", borderColor: "#60A5FA" },
-  loginBtnText: { color: "#E2E8F0", fontSize: 11.5, fontWeight: "700" },
+  loginBtnText: { color: "#E2E8F0", fontSize: 12, fontWeight: "700" },
   signupBtn: {
     paddingHorizontal: 12,
-    paddingVertical: 7,
+    paddingVertical: 8,
     borderRadius: 8,
     backgroundColor: "#2563EB",
   },
   signupBtnHover: { backgroundColor: "#1D4ED8" },
-  signupBtnText: { color: "#FFFFFF", fontSize: 11.5, fontWeight: "800" },
+  signupBtnText: { color: "#FFFFFF", fontSize: 12, fontWeight: "800" },
   menuToggle: {
     width: 34,
     height: 34,
@@ -836,6 +869,7 @@ const styles = StyleSheet.create({
     paddingBottom: 16,
     borderBottomWidth: 1,
     borderBottomColor: "#1E293B",
+    zIndex: 25,
   },
   drawerLink: {
     paddingVertical: 10,
