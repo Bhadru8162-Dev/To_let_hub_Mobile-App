@@ -98,26 +98,31 @@ export default function App() {
   const [favorites, setFavorites] = useState([]);
   const [selectedProperty, setSelectedProperty] = useState(null);
 
-  // 1. Listen for Firebase Auth session persistence
+  // 1. Listen for Firebase Auth session persistence safely
   useEffect(() => {
     const unsubscribeAuth = onAuthStateChanged(auth, async (firebaseUser) => {
       if (firebaseUser) {
+        const fallbackUser = {
+          uid: firebaseUser.uid,
+          name:
+            firebaseUser.displayName ||
+            (firebaseUser.email ? firebaseUser.email.split("@")[0] : "Explorer"),
+          email: firebaseUser.email || "",
+          phone: "",
+          role: "Tenant",
+        };
+
+        // Set user & route to Home immediately so Firestore rules never block login
+        setUser((prev) => prev || fallbackUser);
+        setCurrentScreen("home");
+
         try {
           const userSnap = await getDoc(doc(db, "users", firebaseUser.uid));
           if (userSnap.exists()) {
-            setUser({ uid: firebaseUser.uid, ...userSnap.data() });
-          } else {
-            setUser({
-              uid: firebaseUser.uid,
-              name: firebaseUser.displayName || "ToLetHub User",
-              email: firebaseUser.email,
-              phone: "",
-              role: "Tenant",
-            });
+            setUser({ ...fallbackUser, ...userSnap.data() });
           }
-          setCurrentScreen("home");
         } catch (err) {
-          console.log("Error loading user profile:", err);
+          console.log("Firestore profile read skipped:", err.message);
         }
       } else {
         setUser(null);
@@ -141,7 +146,7 @@ export default function App() {
         setProperties([...cloudListings, ...starterProperties]);
       },
       (error) => {
-        console.log("Firestore properties listener:", error);
+        console.log("Firestore properties listener:", error.message);
       }
     );
 
@@ -157,7 +162,7 @@ export default function App() {
     try {
       await signOut(auth);
     } catch (err) {
-      console.log("Sign out error:", err);
+      console.log("Sign out error:", err.message);
     }
     setUser(null);
     setSelectedProperty(null);
@@ -184,7 +189,7 @@ export default function App() {
         createdAt: serverTimestamp(),
       });
     } catch (err) {
-      console.log("Error saving property to Firestore:", err);
+      console.log("Error saving property to Firestore:", err.message);
       setProperties((prev) => [newProperty, ...prev]);
     }
     setCurrentScreen("home");
@@ -196,7 +201,7 @@ export default function App() {
       try {
         await updateDoc(doc(db, "users", user.uid), { role: newRole });
       } catch (err) {
-        console.log("Error updating role in Firestore:", err);
+        console.log("Error updating role in Firestore:", err.message);
       }
     }
   };
@@ -213,7 +218,7 @@ export default function App() {
             flex: 1,
             justifyContent: "center",
             alignItems: "center",
-            backgroundColor: "#0F172A",
+            backgroundColor: "#0B1120",
           }}
         >
           <ActivityIndicator size="large" color="#3B82F6" />
