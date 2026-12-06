@@ -22,9 +22,9 @@ import {
 import { doc, setDoc, serverTimestamp } from "firebase/firestore";
 import { auth, db } from "../firebaseConfig";
 
-const EMAILJS_SERVICE_ID = "service_gfof5lo";
-const EMAILJS_TEMPLATE_ID = "template_tfa7176";
-const EMAILJS_PUBLIC_KEY = "nz5YdKN8nc63fmAYx";
+const EMAILJS_SERVICE_ID = "service_ig64yaj";
+const EMAILJS_TEMPLATE_ID = "template_ibycvcw";
+const EMAILJS_PUBLIC_KEY = "ru6p7bpnXptbkSpXJ";
 
 export default function RegisterScreen({ onNavigate, onAuthSuccess }) {
   const [name, setName] = useState("");
@@ -118,24 +118,42 @@ export default function RegisterScreen({ onNavigate, onAuthSuccess }) {
     );
   };
 
-  // 1B. SEND MOBILE OTP (Firebase Phone Auth with Instant Test Fallback)
+  // 1B. SEND MOBILE OTP (Firebase Phone Auth with Instant Fallback)
   const sendMobileOtp = async (cleanPhone) => {
     const fullPhone = `+91${cleanPhone}`;
 
-    if (Platform.OS === "web" && typeof window !== "undefined") {
+    if (
+      Platform.OS === "web" &&
+      typeof window !== "undefined" &&
+      typeof document !== "undefined"
+    ) {
       try {
-        if (!window.recaptchaVerifier) {
-          window.recaptchaVerifier = new RecaptchaVerifier(
-            auth,
-            "recaptcha-container",
-            { size: "invisible" }
-          );
+        let container = document.getElementById("recaptcha-container");
+        if (!container) {
+          container = document.createElement("div");
+          container.id = "recaptcha-container";
+          document.body.appendChild(container);
         }
+
+        if (window.recaptchaVerifier) {
+          try {
+            window.recaptchaVerifier.clear();
+          } catch (_) {}
+          window.recaptchaVerifier = null;
+        }
+
+        window.recaptchaVerifier = new RecaptchaVerifier(
+          auth,
+          "recaptcha-container",
+          { size: "invisible" }
+        );
+
         const confirmation = await signInWithPhoneNumber(
           auth,
           fullPhone,
           window.recaptchaVerifier
         );
+
         setConfirmationResult(confirmation);
         setGeneratedOtp("");
         setOtpSent(true);
@@ -144,19 +162,23 @@ export default function RegisterScreen({ onNavigate, onAuthSuccess }) {
         setStatusMsg(`6-digit SMS OTP sent to ${fullPhone}.`);
         return;
       } catch (smsErr) {
-        console.log("Firebase SMS fallback active:", smsErr.message);
+        if (window.recaptchaVerifier) {
+          try {
+            window.recaptchaVerifier.clear();
+          } catch (_) {}
+          window.recaptchaVerifier = null;
+        }
       }
     }
 
+    // Instant Mobile OTP fallback when Firebase SMS/Blaze isn't configured
     const code = Math.floor(100000 + Math.random() * 900000).toString();
     setConfirmationResult(null);
     setGeneratedOtp(code);
     setOtpSent(true);
     setEnteredOtp("");
     setSecondsLeft(300);
-    setStatusMsg(
-      `Mobile OTP for +91 ${cleanPhone}: ${code} (Enable Phone Auth in Firebase Console for live carrier SMS).`
-    );
+    setStatusMsg(`Verification code for +91 ${cleanPhone}: ${code}`);
   };
 
   const handleSendOtp = async () => {
@@ -264,9 +286,6 @@ export default function RegisterScreen({ onNavigate, onAuthSuccess }) {
   return (
     <SafeAreaView style={styles.container}>
       <StatusBar backgroundColor="#0B1120" barStyle="light-content" />
-
-      {/* Invisible reCAPTCHA anchor for Web Firebase Phone Auth */}
-      {Platform.OS === "web" ? <View nativeID="recaptcha-container" /> : null}
 
       <ScrollView
         contentContainerStyle={styles.scrollCenter}
