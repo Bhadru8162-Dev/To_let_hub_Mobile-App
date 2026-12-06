@@ -7,17 +7,25 @@ import {
   ScrollView,
   TextInput,
   Image,
-  TouchableOpacity,
+  Pressable,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 const categories = [
-  { name: "Apartments", icon: "🏢" },
-  { name: "Independent", icon: "🏡" },
-  { name: "Rooms", icon: "🛏️" },
-  { name: "Bachelor", icon: "🎓" },
-  { name: "Family", icon: "👨‍👩‍👧" },
-  { name: "PG", icon: "🏘️" },
+  { name: "All", icon: "⌂", sub: "Every listing" },
+  { name: "PG", icon: "🛏️", sub: "Rooms & PG" },
+  { name: "Family", icon: "🏡", sub: "Homes & Flats" },
+  { name: "Bachelor", icon: "🎓", sub: "Bachelor stays" },
+  { name: "Apartments", icon: "🏢", sub: "Society flats" },
+  { name: "Independent", icon: "🏘️", sub: "Independent" },
+];
+
+const popularLocations = [
+  "Madhapur",
+  "Kukatpally",
+  "Dilsukhnagar",
+  "LB Nagar",
+  "Jubilee Hills",
 ];
 
 const budgetFilters = ["Any Budget", "Under ₹8k", "₹8k - ₹15k", "₹15k+"];
@@ -57,45 +65,59 @@ export default function HomeScreen({
     return matchesSearch && matchesCategory && matchesBudget;
   });
 
-  const featuredList = properties.filter((item) => item.featured);
-
   return (
     <SafeAreaView style={styles.container}>
       <StatusBar backgroundColor="#0F172A" barStyle="light-content" />
 
-      {/* TOP APP HEADER (Logout removed, Profile Avatar added) */}
+      {/* TOP HEADER (RentHubo Style) */}
       <View style={styles.topHeader}>
         <View style={styles.headerRow}>
           <View>
+            <Text style={styles.locationKicker}>⌖ HYDERABAD, TELANGANA ⌄</Text>
             <Text style={styles.greeting}>
-              Welcome, {user?.name || "Explorer"} 👋
-            </Text>
-            <Text style={styles.locationBadge}>
-              📍 Hyderabad, Telangana • {user?.role || "Tenant"}
+              Hi, {user?.name || "Explorer"} 👋
             </Text>
           </View>
 
-          <TouchableOpacity style={styles.profileAvatarBtn} onPress={onOpenProfile}>
-            <Text style={styles.profileAvatarText}>
-              {(user?.name || "U")[0].toUpperCase()}
-            </Text>
-          </TouchableOpacity>
+          <View style={styles.headerRightActions}>
+            <Pressable
+              onPress={onOpenPostProperty}
+              style={({ hovered }) => [
+                styles.headerPostBtn,
+                hovered && { backgroundColor: "#2563EB" },
+              ]}
+            >
+              <Text style={styles.headerPostText}>＋ Post</Text>
+            </Pressable>
+
+            <Pressable
+              onPress={onOpenProfile}
+              style={({ hovered }) => [
+                styles.profileAvatarBtn,
+                hovered && { borderColor: "#FFFFFF", transform: [{ scale: 1.05 }] },
+              ]}
+            >
+              <Text style={styles.profileAvatarText}>
+                {(user?.name || "U")[0].toUpperCase()}
+              </Text>
+            </Pressable>
+          </View>
         </View>
 
         {/* SEARCH BAR */}
         <View style={styles.searchBar}>
-          <Text style={styles.searchEmoji}>🔍</Text>
+          <Text style={styles.searchEmoji}>⌕</Text>
           <TextInput
             style={styles.searchField}
-            placeholder="Search by locality, area or city..."
+            placeholder="Find a place in Hyderabad..."
             placeholderTextColor="#94A3B8"
             value={search}
             onChangeText={setSearch}
           />
           {search.length > 0 && (
-            <TouchableOpacity onPress={() => setSearch("")}>
+            <Pressable onPress={() => setSearch("")}>
               <Text style={{ color: "#64748B", fontWeight: "800" }}>✕</Text>
-            </TouchableOpacity>
+            </Pressable>
           )}
         </View>
       </View>
@@ -103,154 +125,95 @@ export default function HomeScreen({
       <ScrollView showsVerticalScrollIndicator={false}>
         {activeTab !== "Saved" && (
           <>
-            {/* EXPLORE CATEGORIES GRID */}
+            {/* EXPLORE BY CATEGORY */}
             <View style={styles.section}>
-              <View style={styles.sectionHeaderRow}>
-                <View>
-                  <Text style={styles.kicker}>EXPLORE</Text>
-                  <Text style={styles.sectionTitle}>
-                    Find What You're Looking For
-                  </Text>
-                </View>
-                {selectedCategory !== "All" && (
-                  <TouchableOpacity onPress={() => setSelectedCategory("All")}>
-                    <Text style={styles.resetText}>Reset</Text>
-                  </TouchableOpacity>
-                )}
-              </View>
-
-              <View style={styles.categoryGrid}>
-                {categories.map((cat) => {
-                  const active = selectedCategory === cat.name;
-                  return (
-                    <TouchableOpacity
-                      key={cat.name}
-                      style={[styles.catCard, active && styles.catCardActive]}
-                      onPress={() =>
-                        setSelectedCategory(active ? "All" : cat.name)
-                      }
-                    >
-                      <View
-                        style={[
-                          styles.catIconBox,
-                          active && styles.catIconBoxActive,
-                        ]}
-                      >
-                        <Text style={styles.catIcon}>{cat.icon}</Text>
-                      </View>
-                      <Text
-                        style={[
-                          styles.catTitle,
-                          active && styles.catTitleActive,
-                        ]}
-                      >
-                        {cat.name}
-                      </Text>
-                      <Text
-                        style={[
-                          styles.catExplore,
-                          active && { color: "#DBEAFE" },
-                        ]}
-                      >
-                        {active ? "Selected ✓" : "Explore →"}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-            </View>
-
-            {/* FEATURED PROPERTIES CAROUSEL */}
-            <View style={styles.section}>
-              <View style={styles.sectionHeaderRow}>
-                <View>
-                  <Text style={styles.kicker}>FEATURED</Text>
-                  <Text style={styles.sectionTitle}>Featured Properties</Text>
-                </View>
-                <TouchableOpacity
-                  style={styles.viewAllBtn}
-                  onPress={() => {
-                    setSelectedCategory("All");
-                    setSelectedBudget("Any Budget");
-                  }}
-                >
-                  <Text style={styles.viewAllText}>View All →</Text>
-                </TouchableOpacity>
-              </View>
+              <Text style={styles.kicker}>EXPLORE BY CATEGORY</Text>
+              <Text style={styles.sectionTitle}>Find What You Need</Text>
 
               <ScrollView
                 horizontal
                 showsHorizontalScrollIndicator={false}
                 style={{ marginTop: 12 }}
               >
-                {featuredList.map((item) => {
-                  const isSaved = favorites.includes(item.id);
+                {categories.map((cat) => {
+                  const active = selectedCategory === cat.name;
                   return (
-                    <TouchableOpacity
-                      key={item.id}
-                      style={styles.featuredCard}
-                      activeOpacity={0.9}
-                      onPress={() => onSelectProperty(item)}
+                    <Pressable
+                      key={cat.name}
+                      onPress={() => setSelectedCategory(cat.name)}
+                      style={({ hovered }) => [
+                        styles.catPillCard,
+                        active && styles.catPillCardActive,
+                        !active && hovered && styles.catPillCardHover,
+                      ]}
                     >
-                      <View>
-                        <Image
-                          source={{ uri: item.image }}
-                          style={styles.featuredImage}
-                        />
-                        <View style={styles.tagPill}>
-                          <Text style={styles.tagPillText}>{item.type}</Text>
-                        </View>
-                        <TouchableOpacity
-                          style={styles.heartCircle}
-                          onPress={() => onToggleFavorite(item.id)}
-                        >
-                          <Text style={{ fontSize: 15 }}>
-                            {isSaved ? "❤️" : "🤍"}
-                          </Text>
-                        </TouchableOpacity>
-                      </View>
-
-                      <View style={styles.featuredBody}>
-                        <Text style={styles.featuredTitle} numberOfLines={1}>
-                          {item.title}
-                        </Text>
-                        <Text style={styles.featuredLoc}>📍 {item.location}</Text>
-
-                        <View style={styles.featuredFooter}>
-                          <Text style={styles.featuredPrice}>
-                            {item.priceLabel}
-                            <Text style={styles.featuredMonth}>/month</Text>
-                          </Text>
-                          <View style={styles.detailsPill}>
-                            <Text style={styles.detailsPillText}>
-                              View Details
-                            </Text>
-                          </View>
-                        </View>
-                      </View>
-                    </TouchableOpacity>
+                      <Text style={styles.catEmoji}>{cat.icon}</Text>
+                      <Text
+                        style={[
+                          styles.catName,
+                          active && styles.catNameActive,
+                        ]}
+                      >
+                        {cat.name}
+                      </Text>
+                      <Text
+                        style={[
+                          styles.catSub,
+                          active && { color: "#DBEAFE" },
+                        ]}
+                      >
+                        {cat.sub}
+                      </Text>
+                    </Pressable>
                   );
                 })}
               </ScrollView>
             </View>
 
-            {/* NEARBY PROPERTIES CARD */}
-            <View style={styles.nearbyCard}>
-              <Text style={styles.kicker}>NEARBY PROPERTIES</Text>
-              <Text style={styles.nearbyTitle}>
-                Find a Home <Text style={{ color: "#1D4ED8" }}>Near You</Text>
-              </Text>
-              <Text style={styles.nearbySub}>
-                Explore rentals around your current Hyderabad area faster.
-              </Text>
-              <TouchableOpacity
-                style={styles.nearbyBtn}
-                onPress={() => setSearch("Hyderabad")}
+            {/* POPULAR LOCATIONS */}
+            <View style={styles.section}>
+              <View style={styles.sectionHeaderRow}>
+                <View>
+                  <Text style={styles.kicker}>POPULAR LOCATIONS</Text>
+                  <Text style={styles.sectionTitle}>Top Hyderabad Areas</Text>
+                </View>
+                {search.length > 0 && (
+                  <Pressable onPress={() => setSearch("")}>
+                    <Text style={styles.resetText}>Clear Area</Text>
+                  </Pressable>
+                )}
+              </View>
+
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                style={{ marginTop: 10 }}
               >
-                <Text style={styles.nearbyBtnText}>
-                  📍 Explore Nearby Properties
-                </Text>
-              </TouchableOpacity>
+                {popularLocations.map((loc) => {
+                  const isSelected =
+                    search.toLowerCase() === loc.toLowerCase();
+                  return (
+                    <Pressable
+                      key={loc}
+                      onPress={() => setSearch(isSelected ? "" : loc)}
+                      style={({ hovered }) => [
+                        styles.locChip,
+                        isSelected && styles.locChipActive,
+                        !isSelected && hovered && styles.locChipHover,
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.locChipText,
+                          isSelected && { color: "#FFFFFF" },
+                        ]}
+                      >
+                        ⌖ {loc}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
             </View>
 
             {/* BUDGET FILTER PILLS */}
@@ -263,13 +226,14 @@ export default function HomeScreen({
                 {budgetFilters.map((budget) => {
                   const active = selectedBudget === budget;
                   return (
-                    <TouchableOpacity
+                    <Pressable
                       key={budget}
-                      style={[
+                      onPress={() => setSelectedBudget(budget)}
+                      style={({ hovered }) => [
                         styles.budgetPill,
                         active && styles.budgetPillActive,
+                        !active && hovered && { backgroundColor: "#CBD5E1" },
                       ]}
-                      onPress={() => setSelectedBudget(budget)}
                     >
                       <Text
                         style={[
@@ -279,7 +243,7 @@ export default function HomeScreen({
                       >
                         {budget}
                       </Text>
-                    </TouchableOpacity>
+                    </Pressable>
                   );
                 })}
               </ScrollView>
@@ -287,12 +251,15 @@ export default function HomeScreen({
           </>
         )}
 
-        {/* ALL / FILTERED LISTINGS FEED */}
+        {/* LATEST PROPERTIES FEED */}
         <View style={styles.feedSection}>
+          <Text style={styles.kicker}>
+            {activeTab === "Saved" ? "WISHLIST" : "LATEST PROPERTIES"}
+          </Text>
           <Text style={styles.sectionTitle}>
             {activeTab === "Saved"
               ? `Saved Properties (${filteredProperties.length})`
-              : `All Available Listings (${filteredProperties.length})`}
+              : `Available Listings (${filteredProperties.length})`}
           </Text>
 
           {filteredProperties.length === 0 ? (
@@ -301,19 +268,22 @@ export default function HomeScreen({
               <Text style={styles.emptyTitle}>No properties matched</Text>
               <Text style={styles.emptySub}>
                 {activeTab === "Saved"
-                  ? "Tap the heart icon on any property to save it here."
-                  : "Try resetting your category or budget filter."}
+                  ? "Tap ♡ on any property card to save it here."
+                  : "Try resetting your location, category, or budget filter."}
               </Text>
             </View>
           ) : (
             filteredProperties.map((item) => {
               const isSaved = favorites.includes(item.id);
               return (
-                <TouchableOpacity
+                <Pressable
                   key={item.id}
-                  style={styles.card}
-                  activeOpacity={0.92}
                   onPress={() => onSelectProperty(item)}
+                  style={({ hovered, pressed }) => [
+                    styles.card,
+                    hovered && styles.cardHover,
+                    pressed && { transform: [{ scale: 0.99 }] },
+                  ]}
                 >
                   <View>
                     <Image
@@ -323,17 +293,20 @@ export default function HomeScreen({
                     <View style={styles.badgeLeft}>
                       <Text style={styles.badgeLeftText}>{item.type}</Text>
                     </View>
-                    <View style={styles.verifiedBadge}>
-                      <Text style={styles.verifiedText}>✓ Verified</Text>
+                    <View style={styles.photoBadge}>
+                      <Text style={styles.photoBadgeText}>▧ 1 photo</Text>
                     </View>
-                    <TouchableOpacity
-                      style={styles.favBtn}
+                    <Pressable
+                      style={({ hovered }) => [
+                        styles.favBtn,
+                        hovered && { transform: [{ scale: 1.1 }] },
+                      ]}
                       onPress={() => onToggleFavorite(item.id)}
                     >
-                      <Text style={{ fontSize: 18 }}>
-                        {isSaved ? "❤️" : "🤍"}
+                      <Text style={{ fontSize: 17 }}>
+                        {isSaved ? "❤️" : "♡"}
                       </Text>
-                    </TouchableOpacity>
+                    </Pressable>
                   </View>
 
                   <View style={styles.cardContent}>
@@ -341,11 +314,11 @@ export default function HomeScreen({
                       <Text style={styles.cardTitle}>{item.title}</Text>
                       <Text style={styles.cardPrice}>
                         {item.priceLabel}
-                        <Text style={styles.perMo}>/mo</Text>
+                        <Text style={styles.perMo}> / month</Text>
                       </Text>
                     </View>
 
-                    <Text style={styles.cardLocation}>📍 {item.location}</Text>
+                    <Text style={styles.cardLocation}>⌖ {item.location}</Text>
 
                     <View style={styles.specsRow}>
                       <View style={styles.specPill}>
@@ -359,47 +332,63 @@ export default function HomeScreen({
                       </View>
                     </View>
 
-                    <TouchableOpacity
-                      style={styles.contactBtn}
+                    <Pressable
                       onPress={() => onSelectProperty(item)}
+                      style={({ hovered }) => [
+                        styles.contactBtn,
+                        hovered && styles.contactBtnHover,
+                      ]}
                     >
                       <Text style={styles.contactBtnText}>
-                        View Details & Contact →
+                        View Details & Contact Owner ↗
                       </Text>
-                    </TouchableOpacity>
+                    </Pressable>
                   </View>
-                </TouchableOpacity>
+                </Pressable>
               );
             })
           )}
         </View>
 
-        {/* BLUE OWNER CTA BANNER */}
+        {/* POST YOUR PROPERTY CTA CARD */}
         {activeTab !== "Saved" && (
           <View style={styles.blueBanner}>
-            <Text style={styles.blueBannerTitle}>Have a Property to Rent?</Text>
+            <Text style={styles.blueBannerTitle}>＋ Post Your Property</Text>
             <Text style={styles.blueBannerSub}>
-              List your property on ToLetHub and reach potential tenants easily.
+              List your room, home, shop, or office for free and connect with
+              verified Hyderabad tenants.
             </Text>
-            <TouchableOpacity
-              style={styles.bannerBtn}
+            <Pressable
               onPress={onOpenPostProperty}
+              style={({ hovered }) => [
+                styles.bannerBtn,
+                hovered && { backgroundColor: "#FFFFFF" },
+              ]}
             >
-              <Text style={styles.bannerBtnText}>List Your Property →</Text>
-            </TouchableOpacity>
+              {({ hovered }) => (
+                <Text
+                  style={[
+                    styles.bannerBtnText,
+                    hovered && { color: "#1D4ED8" },
+                  ]}
+                >
+                  Post free →
+                </Text>
+              )}
+            </Pressable>
           </View>
         )}
 
-        <View style={{ height: 30 }} />
+        <View style={{ height: 28 }} />
       </ScrollView>
 
-      {/* BOTTOM NAVIGATION BAR */}
+      {/* BOTTOM NAVIGATION BAR (RentHubo Clean Tab Style) */}
       <View style={styles.bottomBar}>
-        <TouchableOpacity
+        <Pressable
           style={styles.navTab}
           onPress={() => setActiveTab("Home")}
         >
-          <Text style={styles.navIcon}>🏠</Text>
+          <Text style={styles.navIcon}>⌂</Text>
           <Text
             style={[
               styles.navLabel,
@@ -408,13 +397,13 @@ export default function HomeScreen({
           >
             Home
           </Text>
-        </TouchableOpacity>
+        </Pressable>
 
-        <TouchableOpacity
+        <Pressable
           style={styles.navTab}
           onPress={() => setActiveTab("Saved")}
         >
-          <Text style={styles.navIcon}>❤️</Text>
+          <Text style={styles.navIcon}>♡</Text>
           <Text
             style={[
               styles.navLabel,
@@ -423,17 +412,17 @@ export default function HomeScreen({
           >
             Saved ({favorites.length})
           </Text>
-        </TouchableOpacity>
+        </Pressable>
 
-        <TouchableOpacity style={styles.navTab} onPress={onOpenPostProperty}>
-          <Text style={styles.navIcon}>➕</Text>
-          <Text style={styles.navLabel}>Post Home</Text>
-        </TouchableOpacity>
+        <Pressable style={styles.navTab} onPress={onOpenPostProperty}>
+          <Text style={styles.navIcon}>＋</Text>
+          <Text style={styles.navLabel}>Post</Text>
+        </Pressable>
 
-        <TouchableOpacity style={styles.navTab} onPress={onOpenProfile}>
-          <Text style={styles.navIcon}>👤</Text>
-          <Text style={styles.navLabel}>Profile</Text>
-        </TouchableOpacity>
+        <Pressable style={styles.navTab} onPress={onOpenProfile}>
+          <Text style={styles.navIcon}>♙</Text>
+          <Text style={styles.navLabel}>Account</Text>
+        </Pressable>
       </View>
     </SafeAreaView>
   );
@@ -446,48 +435,53 @@ const styles = StyleSheet.create({
     paddingHorizontal: 18,
     paddingTop: 12,
     paddingBottom: 20,
-    borderBottomLeftRadius: 22,
-    borderBottomRightRadius: 22,
+    borderBottomLeftRadius: 24,
+    borderBottomRightRadius: 24,
   },
   headerRow: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
   },
-  greeting: { color: "#FFFFFF", fontSize: 20, fontWeight: "900" },
-  locationBadge: {
+  locationKicker: {
     color: "#93C5FD",
-    fontSize: 11,
-    marginTop: 3,
-    fontWeight: "600",
+    fontSize: 10,
+    fontWeight: "800",
+    letterSpacing: 1,
   },
-  profileAvatarBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+  greeting: { color: "#FFFFFF", fontSize: 20, fontWeight: "900", marginTop: 2 },
+  headerRightActions: { flexDirection: "row", alignItems: "center", gap: 10 },
+  headerPostBtn: {
     backgroundColor: "#1D4ED8",
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 10,
+  },
+  headerPostText: { color: "#FFFFFF", fontSize: 12, fontWeight: "800" },
+  profileAvatarBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: "#1E293B",
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 1.5,
     borderColor: "#60A5FA",
   },
-  profileAvatarText: {
-    color: "#FFFFFF",
-    fontSize: 16,
-    fontWeight: "900",
-  },
+  profileAvatarText: { color: "#FFFFFF", fontSize: 15, fontWeight: "900" },
   searchBar: {
     flexDirection: "row",
     alignItems: "center",
     backgroundColor: "#FFFFFF",
     borderRadius: 14,
     paddingHorizontal: 14,
-    height: 48,
-    marginTop: 16,
+    height: 46,
+    marginTop: 14,
   },
-  searchEmoji: { fontSize: 16 },
+  searchEmoji: { fontSize: 18, color: "#1D4ED8", fontWeight: "900" },
   searchField: { flex: 1, marginLeft: 10, fontSize: 13, color: "#0F172A" },
-  section: { paddingHorizontal: 16, marginTop: 22 },
+
+  section: { paddingHorizontal: 16, marginTop: 20 },
   sectionHeaderRow: {
     flexDirection: "row",
     justifyContent: "space-between",
@@ -497,154 +491,54 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: "900",
     color: "#1D4ED8",
-    letterSpacing: 1.5,
+    letterSpacing: 1.4,
   },
   sectionTitle: {
-    fontSize: 19,
+    fontSize: 18,
     fontWeight: "900",
     color: "#0F172A",
     marginTop: 2,
   },
   resetText: { fontSize: 12, fontWeight: "800", color: "#EF4444" },
-  categoryGrid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    justifyContent: "space-between",
-    marginTop: 14,
-  },
-  catCard: {
-    width: "31%",
+
+  // CATEGORY CARDS
+  catPillCard: {
+    width: 118,
     backgroundColor: "#FFFFFF",
     borderRadius: 14,
-    paddingVertical: 14,
-    paddingHorizontal: 6,
-    alignItems: "center",
-    marginBottom: 10,
-    borderWidth: 1,
+    padding: 12,
+    marginRight: 10,
+    borderWidth: 1.5,
     borderColor: "#E2E8F0",
   },
-  catCardActive: {
+  catPillCardActive: {
     backgroundColor: "#1D4ED8",
     borderColor: "#1D4ED8",
   },
-  catIconBox: {
-    width: 38,
-    height: 38,
-    borderRadius: 10,
-    backgroundColor: "#EFF6FF",
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 8,
+  catPillCardHover: {
+    borderColor: "#2563EB",
+    transform: [{ translateY: -2 }],
   },
-  catIconBoxActive: {
-    backgroundColor: "rgba(255,255,255,0.2)",
-  },
-  catIcon: { fontSize: 18 },
-  catTitle: {
-    fontSize: 11,
-    fontWeight: "800",
-    color: "#0F172A",
-    textAlign: "center",
-  },
-  catTitleActive: { color: "#FFFFFF" },
-  catExplore: {
-    fontSize: 10,
-    color: "#1D4ED8",
-    fontWeight: "700",
-    marginTop: 4,
-  },
-  viewAllBtn: {
-    paddingVertical: 6,
-    paddingHorizontal: 12,
-    borderRadius: 8,
+  catEmoji: { fontSize: 20, marginBottom: 6 },
+  catName: { fontSize: 13, fontWeight: "900", color: "#0F172A" },
+  catNameActive: { color: "#FFFFFF" },
+  catSub: { fontSize: 10, color: "#64748B", marginTop: 2 },
+
+  // POPULAR LOCATIONS
+  locChip: {
+    backgroundColor: "#FFFFFF",
     borderWidth: 1,
     borderColor: "#CBD5E1",
-    backgroundColor: "#FFFFFF",
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 20,
+    marginRight: 8,
   },
-  viewAllText: { fontSize: 11, fontWeight: "700", color: "#1D4ED8" },
-  featuredCard: {
-    width: 245,
-    backgroundColor: "#FFFFFF",
-    borderRadius: 16,
-    marginRight: 14,
-    overflow: "hidden",
-    borderWidth: 1,
-    borderColor: "#E2E8F0",
-  },
-  featuredImage: { width: "100%", height: 135 },
-  tagPill: {
-    position: "absolute",
-    top: 10,
-    left: 10,
-    backgroundColor: "#FFFFFF",
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 12,
-  },
-  tagPillText: { fontSize: 10, fontWeight: "800", color: "#1D4ED8" },
-  heartCircle: {
-    position: "absolute",
-    top: 10,
-    right: 10,
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    backgroundColor: "#FFFFFF",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  featuredBody: { padding: 14 },
-  featuredTitle: { fontSize: 15, fontWeight: "800", color: "#0F172A" },
-  featuredLoc: { fontSize: 11, color: "#64748B", marginTop: 4 },
-  featuredFooter: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginTop: 12,
-    paddingTop: 10,
-    borderTopWidth: 1,
-    borderTopColor: "#F1F5F9",
-  },
-  featuredPrice: { fontSize: 15, fontWeight: "900", color: "#1D4ED8" },
-  featuredMonth: { fontSize: 10, fontWeight: "400", color: "#64748B" },
-  detailsPill: {
-    backgroundColor: "#EFF6FF",
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 6,
-  },
-  detailsPillText: { fontSize: 10, fontWeight: "700", color: "#1D4ED8" },
-  nearbyCard: {
-    marginHorizontal: 16,
-    marginTop: 22,
-    backgroundColor: "#EFF6FF",
-    borderRadius: 16,
-    padding: 18,
-    borderWidth: 1,
-    borderColor: "#DBEAFE",
-  },
-  nearbyTitle: {
-    fontSize: 19,
-    fontWeight: "900",
-    color: "#0F172A",
-    marginTop: 2,
-  },
-  nearbySub: {
-    fontSize: 12,
-    color: "#475569",
-    marginTop: 4,
-    lineHeight: 18,
-  },
-  nearbyBtn: {
-    backgroundColor: "#1D4ED8",
-    paddingVertical: 11,
-    paddingHorizontal: 16,
-    borderRadius: 10,
-    alignSelf: "flex-start",
-    marginTop: 12,
-  },
-  nearbyBtnText: { color: "#FFFFFF", fontWeight: "700", fontSize: 12 },
-  budgetRow: { marginTop: 18 },
+  locChipActive: { backgroundColor: "#0F172A", borderColor: "#0F172A" },
+  locChipHover: { borderColor: "#1D4ED8", backgroundColor: "#EFF6FF" },
+  locChipText: { fontSize: 12, fontWeight: "700", color: "#0F172A" },
+
+  budgetRow: { marginTop: 16 },
   budgetPill: {
     paddingHorizontal: 12,
     paddingVertical: 7,
@@ -652,10 +546,11 @@ const styles = StyleSheet.create({
     backgroundColor: "#E2E8F0",
     marginRight: 8,
   },
-  budgetPillActive: { backgroundColor: "#0F172A" },
+  budgetPillActive: { backgroundColor: "#1D4ED8" },
   budgetText: { fontSize: 11, fontWeight: "700", color: "#475569" },
   budgetTextActive: { color: "#FFFFFF" },
-  feedSection: { paddingHorizontal: 16, marginTop: 18 },
+
+  feedSection: { paddingHorizontal: 16, marginTop: 20 },
   emptyBox: {
     backgroundColor: "#FFFFFF",
     borderRadius: 16,
@@ -675,9 +570,13 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     marginTop: 14,
     overflow: "hidden",
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderColor: "#E2E8F0",
-    elevation: 2,
+  },
+  cardHover: {
+    borderColor: "#2563EB",
+    transform: [{ translateY: -3 }],
+    elevation: 4,
   },
   cardImage: { width: "100%", height: 190 },
   badgeLeft: {
@@ -690,16 +589,16 @@ const styles = StyleSheet.create({
     borderRadius: 8,
   },
   badgeLeftText: { color: "#FFFFFF", fontSize: 10, fontWeight: "800" },
-  verifiedBadge: {
+  photoBadge: {
     position: "absolute",
     bottom: 12,
     left: 12,
-    backgroundColor: "#10B981",
+    backgroundColor: "rgba(15, 23, 42, 0.82)",
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 8,
   },
-  verifiedText: { color: "#FFFFFF", fontSize: 10, fontWeight: "800" },
+  photoBadgeText: { color: "#FFFFFF", fontSize: 10, fontWeight: "700" },
   favBtn: {
     position: "absolute",
     top: 12,
@@ -736,40 +635,35 @@ const styles = StyleSheet.create({
     alignItems: "center",
     marginTop: 14,
   },
+  contactBtnHover: { backgroundColor: "#0F172A" },
   contactBtnText: { color: "#FFFFFF", fontWeight: "800", fontSize: 13 },
+
   blueBanner: {
     marginHorizontal: 16,
     marginTop: 24,
-    backgroundColor: "#1D4ED8",
+    backgroundColor: "#0F172A",
     borderRadius: 18,
-    padding: 24,
-    alignItems: "center",
+    padding: 22,
   },
-  blueBannerTitle: {
-    fontSize: 20,
-    fontWeight: "900",
-    color: "#FFFFFF",
-    textAlign: "center",
-  },
+  blueBannerTitle: { fontSize: 19, fontWeight: "900", color: "#FFFFFF" },
   blueBannerSub: {
     fontSize: 12,
-    color: "#DBEAFE",
-    textAlign: "center",
+    color: "#94A3B8",
     marginTop: 6,
     lineHeight: 18,
   },
   bannerBtn: {
-    backgroundColor: "#2563EB",
-    borderWidth: 1,
-    borderColor: "#60A5FA",
+    backgroundColor: "#1D4ED8",
     paddingVertical: 11,
-    paddingHorizontal: 20,
+    paddingHorizontal: 18,
     borderRadius: 10,
-    marginTop: 16,
+    alignSelf: "flex-start",
+    marginTop: 14,
   },
   bannerBtnText: { color: "#FFFFFF", fontWeight: "800", fontSize: 12 },
+
   bottomBar: {
-    height: 64,
+    height: 62,
     backgroundColor: "#FFFFFF",
     borderTopWidth: 1,
     borderTopColor: "#E2E8F0",
@@ -778,7 +672,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   navTab: { alignItems: "center", justifyContent: "center" },
-  navIcon: { fontSize: 20 },
+  navIcon: { fontSize: 19, color: "#0F172A" },
   navLabel: { fontSize: 10, color: "#64748B", fontWeight: "700", marginTop: 2 },
   navLabelActive: { color: "#1D4ED8", fontWeight: "900" },
 });
