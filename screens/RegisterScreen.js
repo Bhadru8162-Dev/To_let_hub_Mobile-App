@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   View,
   Text,
@@ -6,7 +6,6 @@ import {
   TextInput,
   Pressable,
   ScrollView,
-  Alert,
   ActivityIndicator,
   StatusBar,
 } from "react-native";
@@ -14,6 +13,10 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { createUserWithEmailAndPassword, updateProfile } from "firebase/auth";
 import { doc, setDoc, serverTimestamp } from "firebase/firestore";
 import { auth, db } from "../firebaseConfig";
+
+const EMAILJS_SERVICE_ID = "service_2rwia4p";
+const EMAILJS_TEMPLATE_ID = "template_tfa7176";
+const EMAILJS_PUBLIC_KEY = "nz5YdKN8nc63fmAYx";
 
 export default function RegisterScreen({ onNavigate, onAuthSuccess }) {
   const [name, setName] = useState("");
@@ -23,59 +26,101 @@ export default function RegisterScreen({ onNavigate, onAuthSuccess }) {
   const [showPassword, setShowPassword] = useState(false);
   const [role, setRole] = useState("Tenant");
 
-  // OTP & Loading States
+  // Real-time OTP & Feedback States
   const [otpSent, setOtpSent] = useState(false);
   const [generatedOtp, setGeneratedOtp] = useState("");
   const [enteredOtp, setEnteredOtp] = useState("");
+  const [secondsLeft, setSecondsLeft] = useState(0);
+  const [sendingOtp, setSendingOtp] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState("");
+  const [statusMsg, setStatusMsg] = useState("");
 
-  const handleSendOtp = () => {
+  // 5-minute OTP countdown timer
+  useEffect(() => {
+    if (!otpSent || secondsLeft <= 0) return;
+    const timer = setInterval(() => {
+      setSecondsLeft((prev) => (prev > 0 ? prev - 1 : 0));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [otpSent, secondsLeft]);
+
+  const formatTimer = (secs) => {
+    const mins = Math.floor(secs / 60);
+    const rem = secs % 60;
+    return `${mins}:${rem < 10 ? "0" : ""}${rem}`;
+  };
+
+  const handleSendOtp = async () => {
+    setErrorMsg("");
+    setStatusMsg("");
+
     const cleanEmail = email.trim().toLowerCase();
     const cleanPhone = phone.replace(/[^0-9]/g, "");
 
     if (!name.trim() || !cleanEmail || !cleanPhone || !password.trim()) {
-      Alert.alert("Missing Fields", "Please fill in all details first.");
+      setErrorMsg("Please fill in all fields before requesting an OTP.");
       return;
     }
-
     if (!cleanEmail.includes("@") || !cleanEmail.includes(".")) {
-      Alert.alert("Invalid Email", "Please enter a valid email address.");
+      setErrorMsg("Please enter a valid email address.");
       return;
     }
-
     if (cleanPhone.length !== 10) {
-      Alert.alert(
-        "Invalid Phone Number",
-        "Please enter a valid 10-digit mobile number."
-      );
+      setErrorMsg("Please enter a valid 10-digit mobile number.");
       return;
     }
-
     if (password.length < 6) {
-      Alert.alert(
-        "Weak Password",
-        "Password must be at least 6 characters long."
-      );
+      setErrorMsg("Password must be at least 6 characters long.");
       return;
     }
 
     const code = Math.floor(100000 + Math.random() * 900000).toString();
-    setGeneratedOtp(code);
-    setOtpSent(true);
-    setEnteredOtp("");
+    setSendingOtp(true);
 
-    Alert.alert(
-      "Verification Code Sent",
-      `Your 6-digit verification OTP is: ${code}\n\nEnter this code below to complete registration.`
-    );
+    try {
+      const response = await fetch("https://api.emailjs.com/api/v1.0/email/send", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          service_id: EMAILJS_SERVICE_ID,
+          template_id: EMAILJS_TEMPLATE_ID,
+          user_id: EMAILJS_PUBLIC_KEY,
+          template_params: {
+            to_name: name.trim(),
+            to_email: cleanEmail,
+            otp_code: code,
+          },
+        }),
+      });
+
+      if (!response.ok) {
+        const errText = await response.text();
+        throw new Error(errText || "Failed to send OTP email.");
+      }
+
+      setGeneratedOtp(code);
+      setOtpSent(true);
+      setEnteredOtp("");
+      setSecondsLeft(300); // 5 minutes
+      setStatusMsg(`6-digit OTP sent to ${cleanEmail}. Check your inbox or spam folder.`);
+    } catch (err) {
+      setErrorMsg(`Could not send OTP email: ${err.message}`);
+    } finally {
+      setSendingOtp(false);
+    }
   };
 
   const handleVerifyAndRegister = async () => {
+    setErrorMsg("");
+
+    if (secondsLeft <= 0) {
+      setErrorMsg("Your OTP has expired. Tap Resend OTP to get a new one.");
+      return;
+    }
+
     if (enteredOtp.trim() !== generatedOtp) {
-      Alert.alert(
-        "Invalid OTP",
-        "The 6-digit code does not match. Please check and try again."
-      );
+      setErrorMsg("Incorrect 6-digit OTP. Please check your email and try again.");
       return;
     }
 
@@ -101,27 +146,20 @@ export default function RegisterScreen({ onNavigate, onAuthSuccess }) {
         role: role,
       };
 
-      // Save profile to Firestore safely without blocking navigation if rules aren't published yet
-      try {
-        await setDoc(doc(db, "users", firebaseUser.uid), {
-          ...profileData,
-          createdAt: serverTimestamp(),
-        });
-      } catch (firestoreErr) {
-        console.log("Firestore profile write skipped:", firestoreErr.message);
-      }
+      await setDoc(doc(db, "users", firebaseUser.uid), {
+        ...profileData,
+        createdAt: serverTimestamp(),
+      });
 
       setLoading(false);
       onAuthSuccess(profileData);
     } catch (error) {
       setLoading(false);
-      let message = error.message;
       if (error.code === "auth/email-already-in-use") {
-        message = "This email is already registered. Please login instead.";
-      } else if (error.code === "auth/weak-password") {
-        message = "Password should be at least 6 characters.";
+        setErrorMsg("This email is already registered. Please login instead.");
+      } else {
+        setErrorMsg(error.message);
       }
-      Alert.alert("Registration Failed", message);
     }
   };
 
@@ -153,8 +191,20 @@ export default function RegisterScreen({ onNavigate, onAuthSuccess }) {
 
           <Text style={styles.title}>Create Account</Text>
           <Text style={styles.subtitle}>
-            Join Hyderabad's direct rental platform for Tenants and Owners.
+            Verify your email with a real-time 6-digit OTP to join ToLetHub.
           </Text>
+
+          {errorMsg ? (
+            <View style={styles.errorBanner}>
+              <Text style={styles.errorBannerText}>⚠️ {errorMsg}</Text>
+            </View>
+          ) : null}
+
+          {statusMsg ? (
+            <View style={styles.successBanner}>
+              <Text style={styles.successBannerText}>📩 {statusMsg}</Text>
+            </View>
+          ) : null}
 
           {/* ROLE SELECTOR */}
           <Text style={styles.label}>Select Account Type</Text>
@@ -197,10 +247,10 @@ export default function RegisterScreen({ onNavigate, onAuthSuccess }) {
             placeholderTextColor="#94A3B8"
             value={name}
             onChangeText={setName}
-            editable={!otpSent}
+            editable={!otpSent && !sendingOtp}
           />
 
-          <Text style={styles.label}>Email Address</Text>
+          <Text style={styles.label}>Email Address (OTP will be sent here)</Text>
           <TextInput
             style={[styles.input, otpSent && styles.inputDisabled]}
             placeholder="example@email.com"
@@ -209,7 +259,7 @@ export default function RegisterScreen({ onNavigate, onAuthSuccess }) {
             autoCapitalize="none"
             value={email}
             onChangeText={setEmail}
-            editable={!otpSent}
+            editable={!otpSent && !sendingOtp}
           />
 
           <Text style={styles.label}>10-Digit Mobile Number</Text>
@@ -221,13 +271,11 @@ export default function RegisterScreen({ onNavigate, onAuthSuccess }) {
             maxLength={10}
             value={phone}
             onChangeText={setPhone}
-            editable={!otpSent}
+            editable={!otpSent && !sendingOtp}
           />
 
           <Text style={styles.label}>Password (min 6 characters)</Text>
-          <View
-            style={[styles.passwordWrap, otpSent && styles.inputDisabled]}
-          >
+          <View style={[styles.passwordWrap, otpSent && styles.inputDisabled]}>
             <TextInput
               style={styles.passwordInput}
               placeholder="Create a password"
@@ -235,7 +283,7 @@ export default function RegisterScreen({ onNavigate, onAuthSuccess }) {
               secureTextEntry={!showPassword}
               value={password}
               onChangeText={setPassword}
-              editable={!otpSent}
+              editable={!otpSent && !sendingOtp}
             />
             <Pressable
               onPress={() => setShowPassword(!showPassword)}
@@ -247,24 +295,35 @@ export default function RegisterScreen({ onNavigate, onAuthSuccess }) {
             </Pressable>
           </View>
 
-          {/* OTP VERIFICATION */}
+          {/* REAL-TIME OTP SECTION */}
           {!otpSent ? (
             <Pressable
               onPress={handleSendOtp}
+              disabled={sendingOtp}
               style={({ hovered, pressed }) => [
                 styles.submitButton,
                 hovered && styles.submitButtonHover,
                 pressed && { transform: [{ scale: 0.98 }] },
+                sendingOtp && { opacity: 0.7 },
               ]}
             >
-              <Text style={styles.submitText}>Continue with OTP →</Text>
+              {sendingOtp ? (
+                <ActivityIndicator color="#FFFFFF" />
+              ) : (
+                <Text style={styles.submitText}>Send Real-Time OTP →</Text>
+              )}
             </Pressable>
           ) : (
             <View style={styles.otpBox}>
-              <Text style={styles.otpTitle}>Verify 6-Digit OTP</Text>
+              <View style={styles.otpTopRow}>
+                <Text style={styles.otpTitle}>Enter 6-Digit Email OTP</Text>
+                <Text style={styles.timerBadge}>
+                  {secondsLeft > 0 ? `⏳ ${formatTimer(secondsLeft)}` : "Expired"}
+                </Text>
+              </View>
+
               <Text style={styles.otpHint}>
-                Sent to +91 {phone} • Verification Code:{" "}
-                <Text style={{ fontWeight: "900" }}>{generatedOtp}</Text>
+                Check your inbox for {email.trim().toLowerCase()}
               </Text>
 
               <TextInput
@@ -298,15 +357,21 @@ export default function RegisterScreen({ onNavigate, onAuthSuccess }) {
               </Pressable>
 
               <View style={styles.otpActionsRow}>
-                <Pressable onPress={handleSendOtp} disabled={loading}>
-                  <Text style={styles.resendText}>Resend Code</Text>
+                <Pressable onPress={handleSendOtp} disabled={loading || sendingOtp}>
+                  <Text style={styles.resendText}>
+                    {sendingOtp ? "Sending..." : "Resend OTP"}
+                  </Text>
                 </Pressable>
 
                 <Pressable
-                  onPress={() => setOtpSent(false)}
+                  onPress={() => {
+                    setOtpSent(false);
+                    setStatusMsg("");
+                    setErrorMsg("");
+                  }}
                   disabled={loading}
                 >
-                  <Text style={styles.editText}>Edit Details</Text>
+                  <Text style={styles.editText}>Change Email / Details</Text>
                 </Pressable>
               </View>
             </View>
@@ -371,6 +436,24 @@ const styles = StyleSheet.create({
     marginBottom: 14,
     lineHeight: 19,
   },
+  errorBanner: {
+    backgroundColor: "#FEF2F2",
+    borderWidth: 1,
+    borderColor: "#FECACA",
+    borderRadius: 10,
+    padding: 11,
+    marginBottom: 10,
+  },
+  errorBannerText: { color: "#B91C1C", fontSize: 12, fontWeight: "700" },
+  successBanner: {
+    backgroundColor: "#ECFDF5",
+    borderWidth: 1,
+    borderColor: "#A7F3D0",
+    borderRadius: 10,
+    padding: 11,
+    marginBottom: 10,
+  },
+  successBannerText: { color: "#047857", fontSize: 12, fontWeight: "700" },
   label: {
     fontSize: 12,
     fontWeight: "800",
@@ -442,8 +525,22 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "#BFDBFE",
   },
+  otpTopRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
   otpTitle: { fontSize: 15, fontWeight: "900", color: "#0F172A" },
-  otpHint: { fontSize: 12, color: "#1D4ED8", marginTop: 4, marginBottom: 12 },
+  timerBadge: {
+    backgroundColor: "#DBEAFE",
+    color: "#1D4ED8",
+    fontSize: 11,
+    fontWeight: "800",
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 8,
+  },
+  otpHint: { fontSize: 12, color: "#475569", marginTop: 4, marginBottom: 12 },
   otpInput: {
     backgroundColor: "#FFFFFF",
     borderWidth: 1.5,
