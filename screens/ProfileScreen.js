@@ -1,10 +1,12 @@
-import React from "react";
+import React, { useState } from "react";
 import {
   View,
   Text,
   StyleSheet,
   ScrollView,
-  TouchableOpacity,
+  Pressable,
+  Switch,
+  Alert,
   StatusBar,
   useWindowDimensions,
 } from "react-native";
@@ -12,24 +14,28 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 export default function ProfileScreen({
   user,
+  savedCount = 0,
+  myListingsCount = 0,
   onBack,
-  onSwitchRole,
   onOpenPostProperty,
   onLogout,
-  savedCount,
-  myListingsCount,
 }) {
   const { width } = useWindowDimensions();
-  const isSmallMobile = width < 420;
-  const isTabletOrDesktop = width >= 768;
+  const isMobile = width < 768;
+  const isDesktop = width >= 980;
 
-  const contentContainer = {
-    width: "100%",
-    maxWidth: 680,
-    alignSelf: "center",
+  const [accountMode, setAccountMode] = useState("tenant"); // "tenant" | "owner"
+  const [alertsEnabled, setAlertsEnabled] = useState(true);
+  const [whatsappContact, setWhatsappContact] = useState(true);
+
+  const displayName = user?.name || "Explorer";
+  const displayEmail = user?.email || "Not provided";
+  const displayPhone = user?.phone || "";
+  const initial = displayName[0].toUpperCase();
+
+  const handleInfoPopup = (title, msg) => {
+    Alert.alert(title, msg);
   };
-
-  const currentRole = user?.role || "Tenant";
 
   return (
     <SafeAreaView style={styles.container}>
@@ -37,136 +43,379 @@ export default function ProfileScreen({
 
       {/* TOP BAR */}
       <View style={styles.topBar}>
-        <View style={[contentContainer, styles.topBarInner]}>
-          <TouchableOpacity style={styles.backBtn} onPress={onBack}>
+        <View style={[styles.maxContainer, styles.topBarInner]}>
+          <Pressable
+            onPress={onBack}
+            style={({ hovered }) => [
+              styles.backBtn,
+              hovered && { backgroundColor: "rgba(255,255,255,0.2)" },
+            ]}
+          >
             <Text style={styles.backBtnText}>← Home</Text>
-          </TouchableOpacity>
-          <Text style={styles.headerTitle}>My Profile</Text>
-          <View style={{ width: 60 }} />
+          </Pressable>
+
+          <Text style={styles.headerTitle}>My Account</Text>
+
+          <Pressable
+            onPress={onOpenPostProperty}
+            style={({ hovered }) => [
+              styles.topPostBtn,
+              hovered && { backgroundColor: "#2563EB" },
+            ]}
+          >
+            <Text style={styles.topPostText}>
+              {isMobile ? "＋ Post" : "＋ Post Property"}
+            </Text>
+          </Pressable>
         </View>
       </View>
 
       <ScrollView
-        contentContainerStyle={[
-          styles.content,
-          { padding: isTabletOrDesktop ? 28 : 16 },
-        ]}
+        contentContainerStyle={styles.scrollBody}
         showsVerticalScrollIndicator={false}
       >
-        <View style={contentContainer}>
-          {/* USER PROFILE CARD */}
-          <View style={styles.profileCard}>
-            <View style={styles.avatar}>
-              <Text style={styles.avatarText}>
-                {(user?.name || "U")[0].toUpperCase()}
-              </Text>
-            </View>
-            <Text style={styles.userName}>{user?.name || "ToLetHub User"}</Text>
-            <Text style={styles.userEmail}>
-              {user?.email || "user@tolethub.com"}
-            </Text>
-            {user?.phone ? (
-              <Text style={styles.userPhone}>📞 {user.phone}</Text>
-            ) : null}
+        <View style={[styles.maxContainer, isDesktop && styles.desktopGrid]}>
+          {/* LEFT COLUMN: IDENTITY + STATS + MODE */}
+          <View style={[isDesktop && { flex: 1.05 }]}>
+            {/* HERO PROFILE CARD */}
+            <View style={styles.profileCard}>
+              <View style={styles.coverBanner}>
+                <View style={styles.coverBadge}>
+                  <Text style={styles.coverBadgeText}>🇮🇳 ToLetHub Member</Text>
+                </View>
+              </View>
 
-            <View style={styles.roleBadge}>
-              <Text style={styles.roleBadgeText}>
-                {currentRole === "Owner"
-                  ? "🏡 Property Owner"
-                  : "🔍 Tenant Account"}
+              <View style={styles.profileBody}>
+                <View style={styles.avatarWrap}>
+                  <View style={styles.avatar}>
+                    <Text style={styles.avatarText}>{initial}</Text>
+                  </View>
+                  <View style={styles.verifiedDot}>
+                    <Text style={styles.verifiedDotText}>✓</Text>
+                  </View>
+                </View>
+
+                <Text style={styles.userName}>{displayName}</Text>
+                <Text style={styles.userEmail}>{displayEmail}</Text>
+                {displayPhone ? (
+                  <Text style={styles.userPhone}>📞 {displayPhone}</Text>
+                ) : null}
+
+                <View
+                  style={[
+                    styles.roleBadge,
+                    accountMode === "owner" && styles.roleBadgeOwner,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.roleBadgeText,
+                      accountMode === "owner" && { color: "#065F46" },
+                    ]}
+                  >
+                    {accountMode === "owner"
+                      ? "🏡 Owner Account • Zero Brokerage"
+                      : "🔍 Tenant Account • Verified"}
+                  </Text>
+                </View>
+              </View>
+            </View>
+
+            {/* STATS ROW */}
+            <View style={styles.statsRow}>
+              <Pressable
+                onPress={onBack}
+                style={({ hovered }) => [
+                  styles.statCard,
+                  hovered && styles.statCardHover,
+                ]}
+              >
+                <Text style={styles.statIcon}>❤️</Text>
+                <Text style={styles.statNum}>{savedCount}</Text>
+                <Text style={styles.statLabel}>Saved Homes</Text>
+              </Pressable>
+
+              <Pressable
+                onPress={onOpenPostProperty}
+                style={({ hovered }) => [
+                  styles.statCard,
+                  hovered && styles.statCardHover,
+                ]}
+              >
+                <Text style={styles.statIcon}>🏠</Text>
+                <Text style={styles.statNum}>{myListingsCount}</Text>
+                <Text style={styles.statLabel}>Posted Listings</Text>
+              </Pressable>
+
+              <View style={styles.statCard}>
+                <Text style={styles.statIcon}>🛡️</Text>
+                <Text style={[styles.statNum, { color: "#10B981" }]}>
+                  Active
+                </Text>
+                <Text style={styles.statLabel}>Account Status</Text>
+              </View>
+            </View>
+
+            {/* ACCOUNT MODE SWITCHER */}
+            <View style={styles.sectionCard}>
+              <Text style={styles.sectionHeading}>Account Mode</Text>
+              <Text style={styles.sectionSub}>
+                Switch anytime between finding rentals and listing properties.
               </Text>
+
+              <View
+                style={[
+                  styles.modeRow,
+                  isMobile && { flexDirection: "column" },
+                ]}
+              >
+                <Pressable
+                  onPress={() => setAccountMode("tenant")}
+                  style={[
+                    styles.modeCard,
+                    accountMode === "tenant" && styles.modeCardTenantActive,
+                  ]}
+                >
+                  <View style={styles.modeCardTop}>
+                    <Text style={{ fontSize: 18 }}>🔍</Text>
+                    {accountMode === "tenant" && (
+                      <Text style={styles.modeCheckBlue}>✓</Text>
+                    )}
+                  </View>
+                  <Text
+                    style={[
+                      styles.modeTitle,
+                      accountMode === "tenant" && { color: "#1D4ED8" },
+                    ]}
+                  >
+                    Tenant Mode
+                  </Text>
+                  <Text style={styles.modeDesc}>
+                    Browse homes, save favorites & contact owners.
+                  </Text>
+                </Pressable>
+
+                <Pressable
+                  onPress={() => setAccountMode("owner")}
+                  style={[
+                    styles.modeCard,
+                    accountMode === "owner" && styles.modeCardOwnerActive,
+                  ]}
+                >
+                  <View style={styles.modeCardTop}>
+                    <Text style={{ fontSize: 18 }}>🏡</Text>
+                    {accountMode === "owner" && (
+                      <Text style={styles.modeCheckGreen}>✓</Text>
+                    )}
+                  </View>
+                  <Text
+                    style={[
+                      styles.modeTitle,
+                      accountMode === "owner" && { color: "#065F46" },
+                    ]}
+                  >
+                    Owner Mode
+                  </Text>
+                  <Text style={styles.modeDesc}>
+                    Post properties free & connect with tenants.
+                  </Text>
+                </Pressable>
+              </View>
             </View>
           </View>
 
-          {/* STATS SUMMARY */}
-          <View style={styles.statsRow}>
-            <View style={styles.statBox}>
-              <Text style={styles.statNum}>{savedCount}</Text>
-              <Text style={styles.statLabel}>Saved Homes</Text>
-            </View>
-            <View style={styles.statBox}>
-              <Text style={styles.statNum}>{myListingsCount}</Text>
-              <Text style={styles.statLabel}>Posted Listings</Text>
-            </View>
-          </View>
+          {/* RIGHT COLUMN: QUICK ACTIONS + PREFERENCES + LOGOUT */}
+          <View style={[isDesktop && { flex: 1.1 }]}>
+            {/* QUICK ACTIONS */}
+            <View style={styles.sectionCard}>
+              <Text style={styles.sectionHeading}>Quick Actions</Text>
+              <Text style={styles.sectionSub}>
+                Jump straight to what you need on ToLetHub.
+              </Text>
 
-          {/* SWITCH ACCOUNT MODE */}
-          <View style={styles.card}>
-            <Text style={styles.cardTitle}>Account Mode</Text>
-            <Text style={styles.cardSub}>
-              Switch between Tenant mode (finding homes) and Owner mode (listing
-              properties).
-            </Text>
+              <Pressable
+                onPress={onOpenPostProperty}
+                style={({ hovered }) => [
+                  styles.actionRow,
+                  hovered && styles.actionRowHover,
+                ]}
+              >
+                <View
+                  style={[styles.actionIconBox, { backgroundColor: "#EFF6FF" }]}
+                >
+                  <Text style={{ fontSize: 16 }}>➕</Text>
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.actionTitle}>Post a New Rental Property</Text>
+                  <Text style={styles.actionSub}>
+                    Free listing across any Indian city or state
+                  </Text>
+                </View>
+                <Text style={styles.actionArrow}>→</Text>
+              </Pressable>
 
-            <View
-              style={[
-                styles.switchRow,
-                isSmallMobile && { flexDirection: "column" },
+              <Pressable
+                onPress={onBack}
+                style={({ hovered }) => [
+                  styles.actionRow,
+                  hovered && styles.actionRowHover,
+                ]}
+              >
+                <View
+                  style={[styles.actionIconBox, { backgroundColor: "#ECFDF5" }]}
+                >
+                  <Text style={{ fontSize: 16 }}>🇮🇳</Text>
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.actionTitle}>
+                    Explore Pan-India Rentals
+                  </Text>
+                  <Text style={styles.actionSub}>
+                    Browse flats, rooms, PGs & homes near you
+                  </Text>
+                </View>
+                <Text style={styles.actionArrow}>→</Text>
+              </Pressable>
+
+              <Pressable
+                onPress={() =>
+                  handleInfoPopup(
+                    "My Listings & Enquiries",
+                    myListingsCount > 0
+                      ? `You currently have ${myListingsCount} posted listing(s). Full edit & enquiry inbox is coming in the next update.`
+                      : "You haven't posted any properties yet. Tap 'Post a New Rental Property' to get started."
+                  )
+                }
+                style={({ hovered }) => [
+                  styles.actionRow,
+                  hovered && styles.actionRowHover,
+                ]}
+              >
+                <View
+                  style={[styles.actionIconBox, { backgroundColor: "#FEF3C7" }]}
+                >
+                  <Text style={{ fontSize: 16 }}>📋</Text>
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.actionTitle}>
+                    My Listings & Enquiries
+                  </Text>
+                  <Text style={styles.actionSub}>
+                    {myListingsCount} active listing(s) on your account
+                  </Text>
+                </View>
+                <Text style={styles.actionArrow}>→</Text>
+              </Pressable>
+            </View>
+
+            {/* PREFERENCES & SETTINGS */}
+            <View style={styles.sectionCard}>
+              <Text style={styles.sectionHeading}>Preferences</Text>
+
+              <View style={styles.toggleRow}>
+                <View style={{ flex: 1, paddingRight: 10 }}>
+                  <Text style={styles.toggleTitle}>Property & Price Alerts</Text>
+                  <Text style={styles.toggleSub}>
+                    Get notified when new rentals match your city
+                  </Text>
+                </View>
+                <Switch
+                  value={alertsEnabled}
+                  onValueChange={setAlertsEnabled}
+                  trackColor={{ false: "#CBD5E1", true: "#93C5FD" }}
+                  thumbColor={alertsEnabled ? "#1D4ED8" : "#F8FAFC"}
+                />
+              </View>
+
+              <View style={[styles.toggleRow, { borderBottomWidth: 0 }]}>
+                <View style={{ flex: 1, paddingRight: 10 }}>
+                  <Text style={styles.toggleTitle}>
+                    Allow WhatsApp Enquiries
+                  </Text>
+                  <Text style={styles.toggleSub}>
+                    Let tenants or owners reach you directly on WhatsApp
+                  </Text>
+                </View>
+                <Switch
+                  value={whatsappContact}
+                  onValueChange={setWhatsappContact}
+                  trackColor={{ false: "#CBD5E1", true: "#86EFAC" }}
+                  thumbColor={whatsappContact ? "#10B981" : "#F8FAFC"}
+                />
+              </View>
+            </View>
+
+            {/* HELP & SUPPORT */}
+            <View style={styles.sectionCard}>
+              <Text style={styles.sectionHeading}>Support & Safety</Text>
+
+              <Pressable
+                onPress={() =>
+                  handleInfoPopup(
+                    "Safety Guidelines",
+                    "Always visit a property or verify via video call before paying any token or advance amount."
+                  )
+                }
+                style={({ hovered }) => [
+                  styles.actionRow,
+                  hovered && styles.actionRowHover,
+                ]}
+              >
+                <View
+                  style={[styles.actionIconBox, { backgroundColor: "#F1F5F9" }]}
+                >
+                  <Text style={{ fontSize: 15 }}>🛡️</Text>
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.actionTitle}>Safety & Scam Prevention</Text>
+                </View>
+                <Text style={styles.actionArrow}>→</Text>
+              </Pressable>
+
+              <Pressable
+                onPress={() =>
+                  handleInfoPopup(
+                    "Help & Support",
+                    "Need assistance? Reach us at support@tolethub.in anytime."
+                  )
+                }
+                style={({ hovered }) => [
+                  styles.actionRow,
+                  { borderBottomWidth: 0 },
+                  hovered && styles.actionRowHover,
+                ]}
+              >
+                <View
+                  style={[styles.actionIconBox, { backgroundColor: "#F1F5F9" }]}
+                >
+                  <Text style={{ fontSize: 15 }}>💬</Text>
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.actionTitle}>Help & Contact Support</Text>
+                </View>
+                <Text style={styles.actionArrow}>→</Text>
+              </Pressable>
+            </View>
+
+            {/* LOGOUT BUTTON */}
+            <Pressable
+              onPress={onLogout}
+              style={({ hovered, pressed }) => [
+                styles.logoutBtn,
+                hovered && styles.logoutBtnHover,
+                pressed && { transform: [{ scale: 0.99 }] },
               ]}
             >
-              <TouchableOpacity
-                style={[
-                  styles.modeBtn,
-                  currentRole === "Tenant" && styles.modeBtnActive,
-                ]}
-                onPress={() => onSwitchRole("Tenant")}
-              >
-                <Text
-                  style={[
-                    styles.modeBtnText,
-                    currentRole === "Tenant" && styles.modeBtnTextActive,
-                  ]}
-                >
-                  🔍 Tenant Mode
-                </Text>
-              </TouchableOpacity>
+              <Text style={styles.logoutBtnText}>Log Out from ToLetHub</Text>
+            </Pressable>
 
-              <TouchableOpacity
-                style={[
-                  styles.modeBtn,
-                  currentRole === "Owner" && styles.modeBtnActive,
-                ]}
-                onPress={() => onSwitchRole("Owner")}
-              >
-                <Text
-                  style={[
-                    styles.modeBtnText,
-                    currentRole === "Owner" && styles.modeBtnTextActive,
-                  ]}
-                >
-                  🏡 Owner Mode
-                </Text>
-              </TouchableOpacity>
-            </View>
+            <Text style={styles.versionText}>
+              ToLetHub • Pan-India Rental Marketplace
+            </Text>
           </View>
-
-          {/* QUICK ACTIONS */}
-          <View style={styles.card}>
-            <Text style={styles.cardTitle}>Quick Actions</Text>
-
-            <TouchableOpacity
-              style={styles.actionRow}
-              onPress={onOpenPostProperty}
-            >
-              <Text style={styles.actionText}>
-                ➕ Post a New Rental Property
-              </Text>
-              <Text style={styles.arrow}>→</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity style={styles.actionRow} onPress={onBack}>
-              <Text style={styles.actionText}>
-                🏠 Browse Hyderabad Listings
-              </Text>
-              <Text style={styles.arrow}>→</Text>
-            </TouchableOpacity>
-          </View>
-
-          {/* LOGOUT */}
-          <TouchableOpacity style={styles.logoutBtn} onPress={onLogout}>
-            <Text style={styles.logoutBtnText}>Logout from ToLetHub</Text>
-          </TouchableOpacity>
         </View>
+
+        <View style={{ height: 28 }} />
       </ScrollView>
     </SafeAreaView>
   );
@@ -174,9 +423,12 @@ export default function ProfileScreen({
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: "#F1F5F9" },
+  maxContainer: { width: "100%", maxWidth: 1120, alignSelf: "center" },
+
+  // TOP BAR
   topBar: {
     backgroundColor: "#0F172A",
-    paddingHorizontal: 16,
+    paddingHorizontal: 18,
     paddingVertical: 14,
   },
   topBarInner: {
@@ -191,90 +443,215 @@ const styles = StyleSheet.create({
     borderRadius: 8,
   },
   backBtnText: { color: "#FFFFFF", fontWeight: "700", fontSize: 12 },
-  headerTitle: { color: "#FFFFFF", fontSize: 16, fontWeight: "800" },
-  content: { padding: 16 },
+  headerTitle: { color: "#FFFFFF", fontSize: 17, fontWeight: "900" },
+  topPostBtn: {
+    backgroundColor: "#1D4ED8",
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 8,
+  },
+  topPostText: { color: "#FFFFFF", fontWeight: "800", fontSize: 12 },
+
+  scrollBody: { padding: 18 },
+  desktopGrid: { flexDirection: "row", alignItems: "flex-start", gap: 20 },
+
+  // HERO PROFILE CARD
   profileCard: {
     backgroundColor: "#FFFFFF",
-    borderRadius: 18,
-    padding: 22,
-    alignItems: "center",
+    borderRadius: 20,
+    overflow: "hidden",
     borderWidth: 1,
     borderColor: "#E2E8F0",
   },
+  coverBanner: {
+    height: 92,
+    backgroundColor: "#0F172A",
+    padding: 14,
+    alignItems: "flex-end",
+  },
+  coverBadge: {
+    backgroundColor: "rgba(255,255,255,0.14)",
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 20,
+  },
+  coverBadgeText: { color: "#E2E8F0", fontSize: 10.5, fontWeight: "700" },
+  profileBody: {
+    alignItems: "center",
+    paddingHorizontal: 20,
+    paddingBottom: 22,
+  },
+  avatarWrap: {
+    marginTop: -42,
+    position: "relative",
+  },
   avatar: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
+    width: 82,
+    height: 82,
+    borderRadius: 41,
     backgroundColor: "#1D4ED8",
     alignItems: "center",
     justifyContent: "center",
-    marginBottom: 12,
+    borderWidth: 4,
+    borderColor: "#FFFFFF",
   },
-  avatarText: { color: "#FFFFFF", fontSize: 30, fontWeight: "900" },
-  userName: { fontSize: 20, fontWeight: "900", color: "#0F172A" },
-  userEmail: { fontSize: 13, color: "#64748B", marginTop: 3 },
-  userPhone: { fontSize: 12, color: "#475569", marginTop: 3 },
+  avatarText: { color: "#FFFFFF", fontSize: 32, fontWeight: "900" },
+  verifiedDot: {
+    position: "absolute",
+    bottom: 2,
+    right: 2,
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: "#10B981",
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 2,
+    borderColor: "#FFFFFF",
+  },
+  verifiedDotText: { color: "#FFFFFF", fontSize: 11, fontWeight: "900" },
+  userName: {
+    fontSize: 21,
+    fontWeight: "900",
+    color: "#0F172A",
+    marginTop: 10,
+  },
+  userEmail: { fontSize: 13, color: "#64748B", marginTop: 2 },
+  userPhone: { fontSize: 12, color: "#475569", marginTop: 4, fontWeight: "600" },
   roleBadge: {
+    marginTop: 12,
     backgroundColor: "#EFF6FF",
     paddingHorizontal: 14,
     paddingVertical: 6,
     borderRadius: 20,
-    marginTop: 12,
   },
-  roleBadgeText: { color: "#1D4ED8", fontSize: 12, fontWeight: "800" },
-  statsRow: { flexDirection: "row", gap: 12, marginTop: 14 },
-  statBox: {
+  roleBadgeOwner: { backgroundColor: "#ECFDF5" },
+  roleBadgeText: { fontSize: 12, fontWeight: "800", color: "#1D4ED8" },
+
+  // STATS ROW
+  statsRow: {
+    flexDirection: "row",
+    gap: 10,
+    marginTop: 14,
+  },
+  statCard: {
     flex: 1,
     backgroundColor: "#FFFFFF",
-    borderRadius: 14,
-    padding: 16,
+    borderRadius: 16,
+    paddingVertical: 14,
+    paddingHorizontal: 8,
     alignItems: "center",
     borderWidth: 1,
     borderColor: "#E2E8F0",
   },
-  statNum: { fontSize: 22, fontWeight: "900", color: "#1D4ED8" },
-  statLabel: { fontSize: 11, color: "#64748B", marginTop: 3, fontWeight: "700" },
-  card: {
+  statCardHover: { borderColor: "#2563EB", transform: [{ translateY: -2 }] },
+  statIcon: { fontSize: 18, marginBottom: 4 },
+  statNum: { fontSize: 18, fontWeight: "900", color: "#1D4ED8" },
+  statLabel: {
+    fontSize: 11,
+    color: "#64748B",
+    fontWeight: "700",
+    marginTop: 2,
+    textAlign: "center",
+  },
+
+  // SECTIONS
+  sectionCard: {
     backgroundColor: "#FFFFFF",
-    borderRadius: 16,
-    padding: 16,
+    borderRadius: 18,
+    padding: 18,
     marginTop: 14,
     borderWidth: 1,
     borderColor: "#E2E8F0",
   },
-  cardTitle: { fontSize: 16, fontWeight: "900", color: "#0F172A" },
-  cardSub: { fontSize: 12, color: "#64748B", marginTop: 4, lineHeight: 18 },
-  switchRow: { flexDirection: "row", gap: 10, marginTop: 14 },
-  modeBtn: {
-    flex: 1,
-    paddingVertical: 11,
-    borderRadius: 10,
-    backgroundColor: "#F8FAFC",
-    borderWidth: 1,
-    borderColor: "#CBD5E1",
-    alignItems: "center",
+  sectionHeading: { fontSize: 16, fontWeight: "900", color: "#0F172A" },
+  sectionSub: {
+    fontSize: 12,
+    color: "#64748B",
+    marginTop: 2,
+    marginBottom: 12,
   },
-  modeBtnActive: { backgroundColor: "#1D4ED8", borderColor: "#1D4ED8" },
-  modeBtnText: { fontSize: 12, fontWeight: "800", color: "#334155" },
-  modeBtnTextActive: { color: "#FFFFFF" },
-  actionRow: {
+
+  // ACCOUNT MODE
+  modeRow: { flexDirection: "row", gap: 10 },
+  modeCard: {
+    flex: 1,
+    backgroundColor: "#F8FAFC",
+    borderRadius: 14,
+    padding: 14,
+    borderWidth: 1.5,
+    borderColor: "#CBD5E1",
+  },
+  modeCardTenantActive: { backgroundColor: "#EFF6FF", borderColor: "#2563EB" },
+  modeCardOwnerActive: { backgroundColor: "#ECFDF5", borderColor: "#10B981" },
+  modeCardTop: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    paddingVertical: 13,
+    marginBottom: 6,
+  },
+  modeCheckBlue: { color: "#1D4ED8", fontWeight: "900", fontSize: 14 },
+  modeCheckGreen: { color: "#10B981", fontWeight: "900", fontSize: 14 },
+  modeTitle: { fontSize: 14, fontWeight: "900", color: "#0F172A" },
+  modeDesc: {
+    fontSize: 11.5,
+    color: "#64748B",
+    marginTop: 3,
+    lineHeight: 16,
+  },
+
+  // QUICK ACTIONS
+  actionRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    paddingVertical: 12,
+    paddingHorizontal: 6,
+    borderBottomWidth: 1,
+    borderBottomColor: "#F1F5F9",
+    borderRadius: 10,
+  },
+  actionRowHover: { backgroundColor: "#F8FAFC" },
+  actionIconBox: {
+    width: 38,
+    height: 38,
+    borderRadius: 10,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  actionTitle: { fontSize: 13.5, fontWeight: "800", color: "#0F172A" },
+  actionSub: { fontSize: 11.5, color: "#64748B", marginTop: 1 },
+  actionArrow: { fontSize: 16, fontWeight: "800", color: "#2563EB" },
+
+  // PREFERENCES
+  toggleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingVertical: 12,
     borderBottomWidth: 1,
     borderBottomColor: "#F1F5F9",
   },
-  actionText: { fontSize: 13, fontWeight: "700", color: "#0F172A" },
-  arrow: { fontSize: 15, fontWeight: "900", color: "#1D4ED8" },
+  toggleTitle: { fontSize: 13.5, fontWeight: "800", color: "#0F172A" },
+  toggleSub: { fontSize: 11.5, color: "#64748B", marginTop: 2 },
+
+  // LOGOUT
   logoutBtn: {
-    backgroundColor: "#FEE2E2",
-    paddingVertical: 14,
-    borderRadius: 12,
-    alignItems: "center",
-    marginTop: 20,
-    borderWidth: 1,
+    marginTop: 16,
+    backgroundColor: "#FEF2F2",
+    borderWidth: 1.5,
     borderColor: "#FECACA",
+    paddingVertical: 14,
+    borderRadius: 14,
+    alignItems: "center",
   },
-  logoutBtnText: { color: "#DC2626", fontWeight: "800", fontSize: 14 },
+  logoutBtnHover: { backgroundColor: "#FEE2E2", borderColor: "#FCA5A5" },
+  logoutBtnText: { color: "#DC2626", fontSize: 14, fontWeight: "900" },
+  versionText: {
+    textAlign: "center",
+    fontSize: 11,
+    color: "#94A3B8",
+    marginTop: 12,
+    fontWeight: "600",
+  },
 });

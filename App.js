@@ -321,7 +321,6 @@ export default function App() {
     try {
       await addDoc(collection(db, "properties"), propertyPayload);
     } catch (_) {
-      // Fallback to local state if Firestore write is unavailable
       setProperties((prev) => [newProperty, ...prev]);
     }
     setScreen("home");
