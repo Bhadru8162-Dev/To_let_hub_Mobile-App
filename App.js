@@ -7,9 +7,11 @@ import {
   addDoc,
   onSnapshot,
   query,
+  where,
   orderBy,
   serverTimestamp,
   doc,
+  setDoc,
   updateDoc,
   deleteDoc,
 } from "firebase/firestore";
@@ -251,6 +253,7 @@ export default function App() {
   const [user, setUser] = useState(null);
   const [authLoading, setAuthLoading] = useState(true);
   const [properties, setProperties] = useState(starterProperties);
+  const [enquiries, setEnquiries] = useState([]);
   const [favorites, setFavorites] = useState([]);
   const [selectedProperty, setSelectedProperty] = useState(null);
 
@@ -273,6 +276,8 @@ export default function App() {
         );
       } else {
         setUser(null);
+        setEnquiries([]);
+        setFavorites([]);
       }
       setAuthLoading(false);
     });
@@ -306,12 +311,88 @@ export default function App() {
     }
   }, []);
 
-  const handleToggleFavorite = (propertyId) => {
-    setFavorites((prev) =>
-      prev.includes(propertyId)
-        ? prev.filter((id) => id !== propertyId)
-        : [...prev, propertyId]
-    );
+  // Listen to received enquiries for the logged-in owner
+  useEffect(() => {
+    if (!user?.uid) {
+      setEnquiries([]);
+      return;
+    }
+
+    try {
+      const q = query(
+        collection(db, "enquiries"),
+        where("ownerId", "==", user.uid)
+      );
+      const unsubscribe = onSnapshot(
+        q,
+        (snapshot) => {
+          const list = snapshot.docs.map((docSnap) => ({
+            id: docSnap.id,
+            ...docSnap.data(),
+          }));
+          list.sort((a, b) => {
+            const ta = a.createdAt?.seconds || 0;
+            const tb = b.createdAt?.seconds || 0;
+            return tb - ta;
+          });
+          setEnquiries(list);
+        },
+        () => {
+          setEnquiries([]);
+        }
+      );
+      return () => unsubscribe();
+    } catch (_) {
+      setEnquiries([]);
+    }
+  }, [user?.uid]);
+
+  // Listen to persistent favorites under users/{uid}
+  useEffect(() => {
+    if (!user?.uid) {
+      setFavorites([]);
+      return;
+    }
+
+    try {
+      const userDocRef = doc(db, "users", user.uid);
+      const unsubscribe = onSnapshot(
+        userDocRef,
+        (docSnap) => {
+          if (docSnap.exists()) {
+            const data = docSnap.data();
+            if (Array.isArray(data.favorites)) {
+              setFavorites(data.favorites);
+            }
+          }
+        },
+        () => {}
+      );
+      return () => unsubscribe();
+    } catch (_) {}
+  }, [user?.uid]);
+
+  const handleToggleFavorite = async (propertyId) => {
+    const updatedFavorites = favorites.includes(propertyId)
+      ? favorites.filter((id) => id !== propertyId)
+      : [...favorites, propertyId];
+
+    // Update UI immediately
+    setFavorites(updatedFavorites);
+
+    // Persist to Firestore when signed in
+    if (user?.uid) {
+      try {
+        await setDoc(
+          doc(db, "users", user.uid),
+          {
+            favorites: updatedFavorites,
+            updatedAt: serverTimestamp(),
+          },
+          { merge: true }
+        );
+      } catch (_) {}
+    }
   };
 
   const handleAddProperty = async (newProperty) => {
@@ -354,12 +435,21 @@ export default function App() {
     });
   };
 
+  const handleDeleteEnquiry = async (enquiryId) => {
+    try {
+      await deleteDoc(doc(db, "enquiries", enquiryId));
+    } catch (_) {
+      setEnquiries((prev) => prev.filter((e) => e.id !== enquiryId));
+    }
+  };
+
   const handleLogout = async () => {
     try {
       await signOut(auth);
     } catch (_) {}
     setUser(null);
     setFavorites([]);
+    setEnquiries([]);
     setSelectedProperty(null);
     setScreen("landing");
   };
@@ -456,6 +546,8 @@ export default function App() {
           savedCount={favorites.length}
           myListingsCount={myListings.length}
           myListings={myListings}
+          myEnquiries={enquiries}
+          onDeleteEnquiry={handleDeleteEnquiry}
           onUpdateListing={handleUpdateProperty}
           onDeleteListing={handleDeleteProperty}
           onBack={() => setScreen("home")}

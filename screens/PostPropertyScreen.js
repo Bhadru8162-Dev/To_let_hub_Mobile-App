@@ -8,11 +8,11 @@ import {
   Pressable,
   Image,
   Modal,
-  Alert,
   StatusBar,
   useWindowDimensions,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import * as ImagePicker from "expo-image-picker";
 
 const CITIES_DATA = [
   { city: "Hyderabad", state: "Telangana" },
@@ -109,13 +109,18 @@ export default function PostPropertyScreen({ user, onBack, onAddProperty }) {
     "Wi-Fi Ready",
   ]);
   const [selectedImage, setSelectedImage] = useState(sampleImages[0].url);
+  const [pickedImageUri, setPickedImageUri] = useState("");
   const [customImageUrl, setCustomImageUrl] = useState("");
   const [description, setDescription] = useState("");
 
-  const activeImage =
-    customImageUrl.trim().startsWith("http")
-      ? customImageUrl.trim()
-      : selectedImage;
+  // Web-safe Modal (replaces Alert.alert)
+  const [infoModal, setInfoModal] = useState(null); // { title, msg, onConfirm? }
+
+  const activeImage = pickedImageUri
+    ? pickedImageUri
+    : customImageUrl.trim().startsWith("http")
+    ? customImageUrl.trim()
+    : selectedImage;
 
   const numericRent = parseInt(rent.replace(/[^0-9]/g, ""), 10) || 0;
   const displayRent =
@@ -147,20 +152,52 @@ export default function PostPropertyScreen({ user, onBack, onAddProperty }) {
     );
   };
 
+  const handlePickImage = async () => {
+    try {
+      const permission =
+        await ImagePicker.requestMediaLibraryPermissionsAsync();
+
+      if (!permission.granted) {
+        setInfoModal({
+          title: "Permission Needed",
+          msg: "Please allow gallery access so you can upload a photo of your property.",
+        });
+        return;
+      }
+
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        allowsEditing: true,
+        aspect: [16, 9],
+        quality: 0.7,
+      });
+
+      if (!result.canceled && result.assets && result.assets.length > 0) {
+        setPickedImageUri(result.assets[0].uri);
+        setCustomImageUrl("");
+      }
+    } catch (_) {
+      setInfoModal({
+        title: "Upload Error",
+        msg: "Could not open your photo library. You can still paste an image link or pick a sample photo below.",
+      });
+    }
+  };
+
   const handlePublish = () => {
     if (!title.trim() || !locality.trim() || !rent.trim() || !ownerPhone.trim()) {
-      Alert.alert(
-        "Missing Information",
-        "Please enter Property Title, Locality, Contact Phone, and Monthly Rent to publish."
-      );
+      setInfoModal({
+        title: "Missing Information",
+        msg: "Please enter Property Title, Locality, Contact Phone, and Monthly Rent to publish.",
+      });
       return;
     }
 
     if (phoneDigits.length < 10) {
-      Alert.alert(
-        "Invalid Phone Number",
-        "Please enter a valid 10-digit phone number so tenants can call or WhatsApp you."
-      );
+      setInfoModal({
+        title: "Invalid Phone Number",
+        msg: "Please enter a valid 10-digit phone number so tenants can call or WhatsApp you.",
+      });
       return;
     }
 
@@ -198,10 +235,6 @@ export default function PostPropertyScreen({ user, onBack, onAddProperty }) {
     };
 
     onAddProperty(newProperty);
-    Alert.alert(
-      "Property Published!",
-      `Your listing in ${selectedCityObj.city} is now live on ToLetHub.`
-    );
   };
 
   return (
@@ -571,7 +604,10 @@ export default function PostPropertyScreen({ user, onBack, onAddProperty }) {
                     <Pressable
                       key={item}
                       onPress={() => toggleAmenity(item)}
-                      style={[styles.amenityChip, active && styles.amenityChipActive]}
+                      style={[
+                        styles.amenityChip,
+                        active && styles.amenityChipActive,
+                      ]}
                     >
                       <Text
                         style={[
@@ -595,20 +631,57 @@ export default function PostPropertyScreen({ user, onBack, onAddProperty }) {
                   <Text style={styles.stepNum}>5</Text>
                 </View>
                 <View>
-                  <Text style={styles.cardHeading}>Cover Photo & Description</Text>
+                  <Text style={styles.cardHeading}>
+                    Cover Photo & Description
+                  </Text>
                   <Text style={styles.cardSub}>
-                    Pick a cover photo or paste an image link.
+                    Upload from your gallery, pick a sample, or paste a link.
                   </Text>
                 </View>
               </View>
 
+              {/* REAL GALLERY UPLOAD */}
+              <Pressable
+                onPress={handlePickImage}
+                style={({ hovered }) => [
+                  styles.uploadBtn,
+                  hovered && { backgroundColor: "#DBEAFE" },
+                ]}
+              >
+                <Text style={styles.uploadBtnText}>
+                  {pickedImageUri
+                    ? "📷 Change Uploaded Photo"
+                    : "📷 Upload Photo from Gallery"}
+                </Text>
+              </Pressable>
+
+              {pickedImageUri ? (
+                <View style={styles.pickedWrap}>
+                  <Image
+                    source={{ uri: pickedImageUri }}
+                    style={styles.pickedImg}
+                  />
+                  <Pressable
+                    onPress={() => setPickedImageUri("")}
+                    style={styles.removePickedBtn}
+                  >
+                    <Text style={styles.removePickedText}>✕ Remove</Text>
+                  </Pressable>
+                </View>
+              ) : null}
+
+              <Text style={styles.label}>Or Choose a Sample Photo</Text>
               <View style={styles.thumbGrid}>
                 {sampleImages.map((img) => {
-                  const active = !customImageUrl.trim() && selectedImage === img.url;
+                  const active =
+                    !pickedImageUri &&
+                    !customImageUrl.trim() &&
+                    selectedImage === img.url;
                   return (
                     <Pressable
                       key={img.label}
                       onPress={() => {
+                        setPickedImageUri("");
                         setCustomImageUrl("");
                         setSelectedImage(img.url);
                       }}
@@ -624,13 +697,18 @@ export default function PostPropertyScreen({ user, onBack, onAddProperty }) {
                 })}
               </View>
 
-              <Text style={styles.label}>Or Paste Custom Photo URL (Optional)</Text>
+              <Text style={styles.label}>
+                Or Paste Custom Photo URL (Optional)
+              </Text>
               <TextInput
                 style={styles.input}
                 placeholder="https://example.com/my-room-photo.jpg"
                 placeholderTextColor="#94A3B8"
                 value={customImageUrl}
-                onChangeText={setCustomImageUrl}
+                onChangeText={(text) => {
+                  setCustomImageUrl(text);
+                  if (text.trim()) setPickedImageUri("");
+                }}
               />
 
               <Text style={styles.label}>Property Description</Text>
@@ -651,7 +729,9 @@ export default function PostPropertyScreen({ user, onBack, onAddProperty }) {
                   pressed && { transform: [{ scale: 0.99 }] },
                 ]}
               >
-                <Text style={styles.publishBtnText}>Publish Property Now →</Text>
+                <Text style={styles.publishBtnText}>
+                  Publish Property Now →
+                </Text>
               </Pressable>
             </View>
           </View>
@@ -701,9 +781,15 @@ export default function PostPropertyScreen({ user, onBack, onAddProperty }) {
                   </Text>
 
                   <View style={styles.previewSpecs}>
-                    <Text style={styles.previewSpecPill}>🛏️ {bedrooms || "2 Beds"}</Text>
-                    <Text style={styles.previewSpecPill}>🚿 {bathrooms || "2 Baths"}</Text>
-                    <Text style={styles.previewSpecPill}>📐 {area || "1,100 sq.ft"}</Text>
+                    <Text style={styles.previewSpecPill}>
+                      🛏️ {bedrooms || "2 Beds"}
+                    </Text>
+                    <Text style={styles.previewSpecPill}>
+                      🚿 {bathrooms || "2 Baths"}
+                    </Text>
+                    <Text style={styles.previewSpecPill}>
+                      📐 {area || "1,100 sq.ft"}
+                    </Text>
                     <Text style={styles.previewFurnPill}>🪑 {furnishing}</Text>
                   </View>
                 </View>
@@ -778,6 +864,41 @@ export default function PostPropertyScreen({ user, onBack, onAddProperty }) {
                 );
               })}
             </ScrollView>
+          </Pressable>
+        </Pressable>
+      </Modal>
+
+      {/* WEB-SAFE INFO / VALIDATION MODAL */}
+      <Modal
+        visible={!!infoModal}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setInfoModal(null)}
+      >
+        <Pressable
+          style={styles.modalBackdrop}
+          onPress={() => setInfoModal(null)}
+        >
+          <Pressable style={styles.modalCard} onPress={() => {}}>
+            <Text style={[styles.modalTitle, { marginBottom: 8 }]}>
+              {infoModal?.title}
+            </Text>
+            <Text
+              style={{
+                fontSize: 13.5,
+                color: "#475569",
+                lineHeight: 20,
+                marginBottom: 18,
+              }}
+            >
+              {infoModal?.msg}
+            </Text>
+            <Pressable
+              onPress={() => setInfoModal(null)}
+              style={styles.modalOkBtn}
+            >
+              <Text style={styles.modalOkText}>Got It</Text>
+            </Pressable>
           </Pressable>
         </Pressable>
       </Modal>
@@ -925,6 +1046,38 @@ const styles = StyleSheet.create({
   amenityChipActive: { backgroundColor: "#EFF6FF", borderColor: "#2563EB" },
   amenityChipText: { fontSize: 11.5, fontWeight: "700", color: "#475569" },
   amenityChipTextActive: { color: "#1D4ED8" },
+
+  // GALLERY UPLOAD
+  uploadBtn: {
+    backgroundColor: "#EFF6FF",
+    borderWidth: 1.5,
+    borderColor: "#2563EB",
+    borderStyle: "dashed",
+    borderRadius: 12,
+    paddingVertical: 14,
+    alignItems: "center",
+    marginTop: 6,
+  },
+  uploadBtnText: { color: "#1D4ED8", fontSize: 13.5, fontWeight: "800" },
+  pickedWrap: {
+    position: "relative",
+    marginTop: 10,
+    borderRadius: 12,
+    overflow: "hidden",
+    borderWidth: 2,
+    borderColor: "#2563EB",
+  },
+  pickedImg: { width: "100%", height: 150 },
+  removePickedBtn: {
+    position: "absolute",
+    top: 8,
+    right: 8,
+    backgroundColor: "rgba(15, 23, 42, 0.82)",
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 8,
+  },
+  removePickedText: { color: "#FFFFFF", fontSize: 11, fontWeight: "800" },
 
   thumbGrid: {
     flexDirection: "row",
@@ -1091,4 +1244,11 @@ const styles = StyleSheet.create({
   cityRowActive: { backgroundColor: "#EFF6FF" },
   cityRowTitle: { fontSize: 14, fontWeight: "800", color: "#0F172A" },
   cityRowState: { fontSize: 11, color: "#64748B", marginTop: 2 },
+  modalOkBtn: {
+    backgroundColor: "#1D4ED8",
+    paddingVertical: 12,
+    borderRadius: 10,
+    alignItems: "center",
+  },
+  modalOkText: { fontSize: 13, fontWeight: "800", color: "#FFFFFF" },
 });

@@ -27,7 +27,11 @@ const EMAILJS_SERVICE_ID = "service_ig64yaj";
 const EMAILJS_TEMPLATE_ID = "template_ibycvcw";
 const EMAILJS_PUBLIC_KEY = "ru6p7bpnXptbkSpXJ";
 
-export default function RegisterScreen({ onNavigate, onAuthSuccess }) {
+export default function RegisterScreen({
+  onBack,
+  onGoToLogin,
+  onRegisterSuccess,
+}) {
   const { width } = useWindowDimensions();
   const isVerySmall = width < 400;
   const isSmallMobile = width < 420;
@@ -276,7 +280,7 @@ export default function RegisterScreen({ onNavigate, onAuthSuccess }) {
       }
 
       setLoading(false);
-      onAuthSuccess(profileData);
+      onRegisterSuccess?.(profileData);
     } catch (error) {
       setLoading(false);
       if (error.code === "auth/email-already-in-use") {
@@ -312,7 +316,7 @@ export default function RegisterScreen({ onNavigate, onAuthSuccess }) {
           {/* TOP BAR */}
           <View style={styles.topRow}>
             <Pressable
-              onPress={() => onNavigate("landing")}
+              onPress={() => onBack?.()}
               style={({ hovered }) => [
                 styles.backPill,
                 hovered && { backgroundColor: "#E2E8F0" },
@@ -594,7 +598,7 @@ export default function RegisterScreen({ onNavigate, onAuthSuccess }) {
 
           <Pressable
             style={styles.switchRow}
-            onPress={() => onNavigate("login")}
+            onPress={() => onGoToLogin?.()}
           >
             <Text style={styles.switchText}>
               Already have an account?{" "}

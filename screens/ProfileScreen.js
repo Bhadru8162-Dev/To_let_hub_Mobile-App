@@ -10,6 +10,7 @@ import {
   Image,
   Modal,
   TextInput,
+  Linking,
   useWindowDimensions,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -19,6 +20,8 @@ export default function ProfileScreen({
   savedCount = 0,
   myListingsCount = 0,
   myListings = [],
+  myEnquiries = [],
+  onDeleteEnquiry,
   onUpdateListing,
   onDeleteListing,
   onBack,
@@ -41,7 +44,8 @@ export default function ProfileScreen({
 
   // Web-safe Modals (replaces Alert.alert)
   const [infoModal, setInfoModal] = useState(null); // { title, msg }
-  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleteTarget, setDeleteTarget] = useState(null); // listing to delete
+  const [deleteEnquiryTarget, setDeleteEnquiryTarget] = useState(null); // enquiry to delete
 
   const displayName = user?.name || "Explorer";
   const displayEmail = user?.email || "Not provided";
@@ -95,6 +99,60 @@ export default function ProfileScreen({
     if (deleteTarget) {
       onDeleteListing?.(deleteTarget.id);
       setDeleteTarget(null);
+    }
+  };
+
+  const executeDeleteEnquiry = () => {
+    if (deleteEnquiryTarget) {
+      onDeleteEnquiry?.(deleteEnquiryTarget.id);
+      setDeleteEnquiryTarget(null);
+    }
+  };
+
+  const handleCallTenant = async (phone) => {
+    const digits = (phone || "").replace(/[^0-9]/g, "");
+    if (!digits) {
+      setInfoModal({
+        title: "No Phone Provided",
+        msg: "This tenant did not leave a phone number.",
+      });
+      return;
+    }
+    const number = digits.length === 10 ? `91${digits}` : digits;
+    const telUrl = `tel:+${number}`;
+    try {
+      const supported = await Linking.canOpenURL(telUrl);
+      if (supported) {
+        await Linking.openURL(telUrl);
+      } else {
+        setInfoModal({ title: "Tenant Phone", msg: `Phone: +${number}` });
+      }
+    } catch (_) {
+      setInfoModal({ title: "Tenant Phone", msg: `Phone: +${number}` });
+    }
+  };
+
+  const handleWhatsAppTenant = async (enq) => {
+    const digits = (enq.tenantPhone || "").replace(/[^0-9]/g, "");
+    if (!digits) {
+      setInfoModal({
+        title: "No Phone Provided",
+        msg: "This tenant did not leave a WhatsApp number.",
+      });
+      return;
+    }
+    const number = digits.length === 10 ? `91${digits}` : digits;
+    const text = encodeURIComponent(
+      `Hi ${enq.tenantName || "there"}, thanks for your enquiry on ToLetHub about "${enq.propertyTitle}".`
+    );
+    const waUrl = `https://wa.me/${number}?text=${text}`;
+    try {
+      await Linking.openURL(waUrl);
+    } catch (_) {
+      setInfoModal({
+        title: "WhatsApp Unavailable",
+        msg: `Message manually on: +${number}`,
+      });
     }
   };
 
@@ -209,11 +267,11 @@ export default function ProfileScreen({
               </Pressable>
 
               <View style={styles.statCard}>
-                <Text style={styles.statIcon}>🛡️</Text>
+                <Text style={styles.statIcon}>📩</Text>
                 <Text style={[styles.statNum, { color: "#10B981" }]}>
-                  Active
+                  {myEnquiries.length}
                 </Text>
-                <Text style={styles.statLabel}>Account Status</Text>
+                <Text style={styles.statLabel}>Enquiries</Text>
               </View>
             </View>
 
@@ -285,7 +343,7 @@ export default function ProfileScreen({
             </View>
           </View>
 
-          {/* RIGHT COLUMN: MY LISTINGS + QUICK ACTIONS + PREFERENCES + LOGOUT */}
+          {/* RIGHT COLUMN: MY LISTINGS + ENQUIRIES + QUICK ACTIONS + PREFERENCES + LOGOUT */}
           <View style={[isDesktop && { flex: 1.15 }]}>
             {/* MY LISTINGS MANAGER */}
             <View style={styles.sectionCard}>
@@ -397,6 +455,108 @@ export default function ProfileScreen({
                     </View>
                   );
                 })
+              )}
+            </View>
+
+            {/* RECEIVED ENQUIRIES INBOX */}
+            <View style={styles.sectionCard}>
+              <View style={styles.sectionHeaderRow}>
+                <View>
+                  <Text style={styles.sectionHeading}>Received Enquiries</Text>
+                  <Text style={styles.sectionSub}>
+                    Messages sent by tenants for your posted properties.
+                  </Text>
+                </View>
+                <View style={styles.countBadge}>
+                  <Text style={styles.countBadgeText}>
+                    {myEnquiries.length}
+                  </Text>
+                </View>
+              </View>
+
+              {myEnquiries.length === 0 ? (
+                <View style={styles.emptyBox}>
+                  <Text style={{ fontSize: 24, marginBottom: 4 }}>📭</Text>
+                  <Text style={styles.emptyTitle}>No enquiries yet</Text>
+                  <Text style={styles.emptySub}>
+                    When a tenant sends an enquiry, it will show up here.
+                  </Text>
+                </View>
+              ) : (
+                myEnquiries.map((enq) => (
+                  <View key={enq.id} style={styles.enquiryItem}>
+                    <View style={styles.enquiryTopRow}>
+                      <Text style={styles.enquiryTenant}>
+                        👤 {enq.tenantName || "Interested Tenant"}
+                      </Text>
+                      <Text style={styles.enquiryProperty} numberOfLines={1}>
+                        {enq.propertyTitle}
+                      </Text>
+                    </View>
+
+                    {enq.tenantPhone ? (
+                      <Text style={styles.enquiryPhone}>
+                        📞 {enq.tenantPhone}
+                      </Text>
+                    ) : null}
+
+                    <Text style={styles.enquiryMessage}>{enq.message}</Text>
+
+                    <View style={styles.listingActionsRow}>
+                      {enq.tenantPhone ? (
+                        <>
+                          <Pressable
+                            onPress={() => handleCallTenant(enq.tenantPhone)}
+                            style={[
+                              styles.miniActionBtn,
+                              { backgroundColor: "#EFF6FF" },
+                            ]}
+                          >
+                            <Text
+                              style={[
+                                styles.miniActionText,
+                                { color: "#1D4ED8" },
+                              ]}
+                            >
+                              📞 Call
+                            </Text>
+                          </Pressable>
+
+                          <Pressable
+                            onPress={() => handleWhatsAppTenant(enq)}
+                            style={[
+                              styles.miniActionBtn,
+                              { backgroundColor: "#ECFDF5" },
+                            ]}
+                          >
+                            <Text
+                              style={[
+                                styles.miniActionText,
+                                { color: "#065F46" },
+                              ]}
+                            >
+                              💬 WhatsApp
+                            </Text>
+                          </Pressable>
+                        </>
+                      ) : null}
+
+                      <Pressable
+                        onPress={() => setDeleteEnquiryTarget(enq)}
+                        style={[
+                          styles.miniActionBtn,
+                          { backgroundColor: "#FEF2F2" },
+                        ]}
+                      >
+                        <Text
+                          style={[styles.miniActionText, { color: "#DC2626" }]}
+                        >
+                          🗑️ Delete
+                        </Text>
+                      </Pressable>
+                    </View>
+                  </View>
+                ))
               )}
             </View>
 
@@ -622,7 +782,7 @@ export default function ProfileScreen({
         </Pressable>
       </Modal>
 
-      {/* DELETE CONFIRMATION MODAL */}
+      {/* DELETE LISTING CONFIRMATION MODAL */}
       <Modal
         visible={!!deleteTarget}
         transparent
@@ -650,8 +810,44 @@ export default function ProfileScreen({
               >
                 <Text style={styles.modalCancelText}>Cancel</Text>
               </Pressable>
+              <Pressable onPress={executeDelete} style={styles.modalDeleteBtn}>
+                <Text style={styles.modalSaveText}>Delete</Text>
+              </Pressable>
+            </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
+
+      {/* DELETE ENQUIRY CONFIRMATION MODAL */}
+      <Modal
+        visible={!!deleteEnquiryTarget}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setDeleteEnquiryTarget(null)}
+      >
+        <Pressable
+          style={styles.modalBackdrop}
+          onPress={() => setDeleteEnquiryTarget(null)}
+        >
+          <Pressable style={styles.modalCard} onPress={() => {}}>
+            <Text style={styles.modalTitle}>Delete Enquiry</Text>
+            <Text style={styles.modalMessage}>
+              Remove this enquiry from{" "}
+              <Text style={{ fontWeight: "800", color: "#0F172A" }}>
+                "{deleteEnquiryTarget?.tenantName || "Tenant"}"
+              </Text>
+              ?
+            </Text>
+
+            <View style={styles.modalBtnsRow}>
               <Pressable
-                onPress={executeDelete}
+                onPress={() => setDeleteEnquiryTarget(null)}
+                style={styles.modalCancelBtn}
+              >
+                <Text style={styles.modalCancelText}>Cancel</Text>
+              </Pressable>
+              <Pressable
+                onPress={executeDeleteEnquiry}
                 style={styles.modalDeleteBtn}
               >
                 <Text style={styles.modalSaveText}>Delete</Text>
@@ -851,6 +1047,13 @@ const styles = StyleSheet.create({
     borderRadius: 8,
   },
   smallAddBtnText: { color: "#1D4ED8", fontSize: 11.5, fontWeight: "800" },
+  countBadge: {
+    backgroundColor: "#ECFDF5",
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 12,
+  },
+  countBadgeText: { color: "#065F46", fontSize: 12, fontWeight: "900" },
 
   // MY LISTINGS
   emptyBox: {
@@ -915,6 +1118,38 @@ const styles = StyleSheet.create({
     borderRadius: 7,
   },
   miniActionText: { fontSize: 11, fontWeight: "700", color: "#0F172A" },
+
+  // ENQUIRIES
+  enquiryItem: {
+    paddingVertical: 12,
+    borderTopWidth: 1,
+    borderTopColor: "#F1F5F9",
+  },
+  enquiryTopRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    gap: 8,
+  },
+  enquiryTenant: { fontSize: 13.5, fontWeight: "800", color: "#0F172A" },
+  enquiryProperty: {
+    fontSize: 11,
+    fontWeight: "700",
+    color: "#1D4ED8",
+    maxWidth: "50%",
+  },
+  enquiryPhone: {
+    fontSize: 11.5,
+    color: "#475569",
+    fontWeight: "600",
+    marginTop: 2,
+  },
+  enquiryMessage: {
+    fontSize: 12.5,
+    color: "#334155",
+    lineHeight: 18,
+    marginTop: 5,
+  },
 
   // ACCOUNT MODE
   modeRow: { flexDirection: "row", gap: 10 },

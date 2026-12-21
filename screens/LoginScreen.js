@@ -18,7 +18,11 @@ import {
 import { doc, getDoc } from "firebase/firestore";
 import { auth, db } from "../firebaseConfig";
 
-export default function LoginScreen({ onNavigate, onAuthSuccess }) {
+export default function LoginScreen({
+  onBack,
+  onGoToRegister,
+  onLoginSuccess,
+}) {
   const { width } = useWindowDimensions();
   const isSmallMobile = width < 420;
   const isTabletOrDesktop = width >= 768;
@@ -68,7 +72,7 @@ export default function LoginScreen({ onNavigate, onAuthSuccess }) {
       }
 
       setLoading(false);
-      onAuthSuccess(userData);
+      onLoginSuccess?.(userData);
     } catch (error) {
       setLoading(false);
       if (
@@ -139,7 +143,7 @@ export default function LoginScreen({ onNavigate, onAuthSuccess }) {
           {/* TOP BACK & BRAND */}
           <View style={styles.topRow}>
             <Pressable
-              onPress={() => onNavigate("landing")}
+              onPress={() => onBack?.()}
               style={({ hovered }) => [
                 styles.backPill,
                 hovered && { backgroundColor: "#E2E8F0" },
@@ -155,9 +159,7 @@ export default function LoginScreen({ onNavigate, onAuthSuccess }) {
 
           {!forgotMode ? (
             <>
-              <Text
-                style={[styles.title, isSmallMobile && { fontSize: 23 }]}
-              >
+              <Text style={[styles.title, isSmallMobile && { fontSize: 23 }]}>
                 Welcome Back
               </Text>
               <Text style={styles.subtitle}>
@@ -240,7 +242,7 @@ export default function LoginScreen({ onNavigate, onAuthSuccess }) {
               </View>
 
               <Pressable
-                onPress={() => onNavigate("register")}
+                onPress={() => onGoToRegister?.()}
                 style={({ hovered }) => [
                   styles.secondaryBtn,
                   hovered && {
@@ -254,9 +256,7 @@ export default function LoginScreen({ onNavigate, onAuthSuccess }) {
             </>
           ) : (
             <>
-              <Text
-                style={[styles.title, isSmallMobile && { fontSize: 23 }]}
-              >
+              <Text style={[styles.title, isSmallMobile && { fontSize: 23 }]}>
                 Reset Password
               </Text>
               <Text style={styles.subtitle}>
