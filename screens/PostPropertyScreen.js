@@ -92,6 +92,7 @@ export default function PostPropertyScreen({ user, onBack, onAddProperty }) {
   const [cityModalVisible, setCityModalVisible] = useState(false);
   const [cityQuery, setCityQuery] = useState("");
   const [locality, setLocality] = useState("");
+  const [ownerPhone, setOwnerPhone] = useState(user?.phone || "");
   const [rent, setRent] = useState("");
   const [deposit, setDeposit] = useState("2 Months Rent");
   const [maintenance, setMaintenance] = useState("Included");
@@ -124,10 +125,13 @@ export default function PostPropertyScreen({ user, onBack, onAddProperty }) {
     ? `${locality.trim()}, ${selectedCityObj.city}`
     : `Your Locality, ${selectedCityObj.city}`;
 
-  let score = 20;
-  if (title.trim().length > 4) score += 20;
+  const phoneDigits = ownerPhone.replace(/\D/g, "");
+
+  let score = 15;
+  if (title.trim().length > 4) score += 15;
   if (locality.trim().length > 2) score += 15;
-  if (numericRent > 0) score += 20;
+  if (phoneDigits.length >= 10) score += 15;
+  if (numericRent > 0) score += 15;
   if (selectedAmenities.length > 0) score += 10;
   if (description.trim().length > 10) score += 15;
 
@@ -144,10 +148,18 @@ export default function PostPropertyScreen({ user, onBack, onAddProperty }) {
   };
 
   const handlePublish = () => {
-    if (!title.trim() || !locality.trim() || !rent.trim()) {
+    if (!title.trim() || !locality.trim() || !rent.trim() || !ownerPhone.trim()) {
       Alert.alert(
         "Missing Information",
-        "Please enter Property Title, Locality, and Monthly Rent to publish."
+        "Please enter Property Title, Locality, Contact Phone, and Monthly Rent to publish."
+      );
+      return;
+    }
+
+    if (phoneDigits.length < 10) {
+      Alert.alert(
+        "Invalid Phone Number",
+        "Please enter a valid 10-digit phone number so tenants can call or WhatsApp you."
       );
       return;
     }
@@ -180,7 +192,7 @@ export default function PostPropertyScreen({ user, onBack, onAddProperty }) {
         description.trim() ||
         `Well-maintained ${title.trim()} available for ${selectedType} in ${fullLocation}.`,
       ownerName: user?.name || "Property Owner",
-      ownerPhone: user?.phone || "+91 98480 12345",
+      ownerPhone: ownerPhone.trim(),
       featured: true,
       image: activeImage,
     };
@@ -340,6 +352,18 @@ export default function PostPropertyScreen({ user, onBack, onAddProperty }) {
                   />
                 </View>
               </View>
+
+              <Text style={styles.label}>
+                Owner Contact Phone (For Calls & WhatsApp) *
+              </Text>
+              <TextInput
+                style={styles.input}
+                placeholder="e.g., +91 98480 12345"
+                placeholderTextColor="#94A3B8"
+                keyboardType="phone-pad"
+                value={ownerPhone}
+                onChangeText={setOwnerPhone}
+              />
             </View>
 
             {/* CARD 2 */}

@@ -7,15 +7,19 @@ import {
   Image,
   TouchableOpacity,
   TextInput,
-  Alert,
+  Modal,
+  Pressable,
   StatusBar,
   Linking,
+  ActivityIndicator,
   useWindowDimensions,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 export default function PropertyDetailsScreen({
   property,
+  user,
+  onSendEnquiry,
   onBack,
   isSaved,
   onToggleSave,
@@ -31,14 +35,20 @@ export default function PropertyDetailsScreen({
     alignSelf: "center",
   };
 
+  const [tenantPhone, setTenantPhone] = useState(user?.phone || "");
   const [enquiryMessage, setEnquiryMessage] = useState(
     `Hi, I am interested in "${property?.title}" in ${property?.location}. Is it still available?`
   );
+  const [sending, setSending] = useState(false);
   const [enquirySent, setEnquirySent] = useState(false);
+  const [infoModal, setInfoModal] = useState(null); // { title, msg }
 
   if (!property) return null;
 
-  const rawPhone = (property.ownerPhone || "+91 98480 12345").replace(/[^0-9]/g, "");
+  const rawPhone = (property.ownerPhone || "+91 98480 12345").replace(
+    /[^0-9]/g,
+    ""
+  );
   const whatsappNumber = rawPhone.length === 10 ? `91${rawPhone}` : rawPhone;
 
   const amenities = property.amenities || [
@@ -57,10 +67,16 @@ export default function PropertyDetailsScreen({
       if (supported) {
         await Linking.openURL(telUrl);
       } else {
-        Alert.alert("Owner Contact", `Phone: ${property.ownerPhone || "+91 98480 12345"}`);
+        setInfoModal({
+          title: "Owner Contact",
+          msg: `Phone: ${property.ownerPhone || "+91 98480 12345"}`,
+        });
       }
     } catch (_) {
-      Alert.alert("Owner Contact", `Phone: ${property.ownerPhone || "+91 98480 12345"}`);
+      setInfoModal({
+        title: "Owner Contact",
+        msg: `Phone: ${property.ownerPhone || "+91 98480 12345"}`,
+      });
     }
   };
 
@@ -72,20 +88,55 @@ export default function PropertyDetailsScreen({
     try {
       await Linking.openURL(waUrl);
     } catch (_) {
-      Alert.alert("WhatsApp Unavailable", `Message manually on: +${whatsappNumber}`);
+      setInfoModal({
+        title: "WhatsApp Unavailable",
+        msg: `Message manually on: +${whatsappNumber}`,
+      });
     }
   };
 
-  const handleSendEnquiry = () => {
+  const handleSendEnquiry = async () => {
     if (!enquiryMessage.trim()) {
-      Alert.alert("Empty Message", "Please write a short message for the owner.");
+      setInfoModal({
+        title: "Empty Message",
+        msg: "Please write a short message for the owner.",
+      });
       return;
     }
-    setEnquirySent(true);
-    Alert.alert(
-      "Enquiry Sent! 🎉",
-      `Your message has been sent to ${property.ownerName || "the property owner"}. They will contact you shortly.`
-    );
+
+    setSending(true);
+    const enquiryPayload = {
+      propertyId: property.id,
+      propertyTitle: property.title,
+      propertyLocation: property.location || property.city,
+      ownerId: property.ownerId || "starter",
+      ownerName: property.ownerName || "Property Owner",
+      tenantId: user?.uid || "guest",
+      tenantName: user?.name || "Interested Tenant",
+      tenantEmail: user?.email || "",
+      tenantPhone: tenantPhone.trim(),
+      message: enquiryMessage.trim(),
+    };
+
+    try {
+      if (onSendEnquiry) {
+        await onSendEnquiry(enquiryPayload);
+      }
+      setEnquirySent(true);
+      setInfoModal({
+        title: "Enquiry Sent! 🎉",
+        msg: `Your message has been saved and sent to ${
+          property.ownerName || "the property owner"
+        }. They will contact you shortly.`,
+      });
+    } catch (_) {
+      setInfoModal({
+        title: "Could Not Send",
+        msg: "Please try again or contact the owner directly via Call or WhatsApp.",
+      });
+    } finally {
+      setSending(false);
+    }
   };
 
   const isDirectOwner = (property.listedBy || "Owner") === "Owner";
@@ -338,6 +389,16 @@ export default function PropertyDetailsScreen({
               ]}
             >
               <Text style={styles.sectionHeading}>Send Direct Enquiry</Text>
+
+              <TextInput
+                style={styles.phoneInput}
+                value={tenantPhone}
+                onChangeText={setTenantPhone}
+                keyboardType="phone-pad"
+                placeholder="Your phone number (optional, for callback)"
+                placeholderTextColor="#94A3B8"
+              />
+
               <TextInput
                 style={styles.enquiryInput}
                 multiline
@@ -345,20 +406,27 @@ export default function PropertyDetailsScreen({
                 value={enquiryMessage}
                 onChangeText={setEnquiryMessage}
                 placeholder="Write your message to the owner..."
+                placeholderTextColor="#94A3B8"
               />
 
               <TouchableOpacity
                 style={[
                   styles.sendBtn,
                   enquirySent && { backgroundColor: "#10B981" },
+                  sending && { opacity: 0.7 },
                 ]}
                 onPress={handleSendEnquiry}
+                disabled={sending || enquirySent}
               >
-                <Text style={styles.sendBtnText}>
-                  {enquirySent
-                    ? "✓ Enquiry Sent to Owner"
-                    : "Send Enquiry Now →"}
-                </Text>
+                {sending ? (
+                  <ActivityIndicator color="#FFFFFF" size="small" />
+                ) : (
+                  <Text style={styles.sendBtnText}>
+                    {enquirySent
+                      ? "✓ Enquiry Sent to Owner"
+                      : "Send Enquiry Now →"}
+                  </Text>
+                )}
               </TouchableOpacity>
             </View>
           </View>
@@ -366,6 +434,30 @@ export default function PropertyDetailsScreen({
 
         <View style={{ height: 30 }} />
       </ScrollView>
+
+      {/* WEB-SAFE INFO MODAL */}
+      <Modal
+        visible={!!infoModal}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setInfoModal(null)}
+      >
+        <Pressable
+          style={styles.modalBackdrop}
+          onPress={() => setInfoModal(null)}
+        >
+          <Pressable style={styles.modalCard} onPress={() => {}}>
+            <Text style={styles.modalTitle}>{infoModal?.title}</Text>
+            <Text style={styles.modalMessage}>{infoModal?.msg}</Text>
+            <Pressable
+              onPress={() => setInfoModal(null)}
+              style={styles.modalOkBtn}
+            >
+              <Text style={styles.modalOkText}>Got It</Text>
+            </Pressable>
+          </Pressable>
+        </Pressable>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -452,9 +544,19 @@ const styles = StyleSheet.create({
     borderTopColor: "#F1F5F9",
   },
   priceLabel: { fontSize: 10, fontWeight: "800", color: "#64748B" },
-  priceValue: { fontSize: 22, fontWeight: "900", color: "#1D4ED8", marginTop: 2 },
+  priceValue: {
+    fontSize: 22,
+    fontWeight: "900",
+    color: "#1D4ED8",
+    marginTop: 2,
+  },
   perMonth: { fontSize: 12, fontWeight: "400", color: "#64748B" },
-  maintenanceNote: { fontSize: 11, color: "#64748B", marginTop: 2, fontWeight: "600" },
+  maintenanceNote: {
+    fontSize: 11,
+    color: "#64748B",
+    marginTop: 2,
+    fontWeight: "600",
+  },
   depositBox: {
     backgroundColor: "#EFF6FF",
     paddingHorizontal: 12,
@@ -462,7 +564,12 @@ const styles = StyleSheet.create({
     borderRadius: 10,
   },
   depositLabel: { fontSize: 9, fontWeight: "800", color: "#1D4ED8" },
-  depositValue: { fontSize: 13, fontWeight: "800", color: "#0F172A", marginTop: 2 },
+  depositValue: {
+    fontSize: 13,
+    fontWeight: "800",
+    color: "#0F172A",
+    marginTop: 2,
+  },
   specsGrid: {
     flexDirection: "row",
     justifyContent: "space-between",
@@ -560,7 +667,23 @@ const styles = StyleSheet.create({
     padding: 13,
     borderRadius: 12,
   },
-  safetyText: { fontSize: 12, color: "#92400E", lineHeight: 18, fontWeight: "600" },
+  safetyText: {
+    fontSize: 12,
+    color: "#92400E",
+    lineHeight: 18,
+    fontWeight: "600",
+  },
+  phoneInput: {
+    backgroundColor: "#F8FAFC",
+    borderWidth: 1,
+    borderColor: "#CBD5E1",
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontSize: 13,
+    color: "#0F172A",
+    marginBottom: 10,
+  },
   enquiryInput: {
     backgroundColor: "#F8FAFC",
     borderWidth: 1,
@@ -580,4 +703,39 @@ const styles = StyleSheet.create({
     marginTop: 12,
   },
   sendBtnText: { color: "#FFFFFF", fontWeight: "800", fontSize: 14 },
+
+  // MODAL
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: "rgba(15,23,42,0.7)",
+    justifyContent: "center",
+    alignItems: "center",
+    padding: 20,
+  },
+  modalCard: {
+    width: "100%",
+    maxWidth: 400,
+    backgroundColor: "#FFFFFF",
+    borderRadius: 18,
+    padding: 20,
+  },
+  modalTitle: {
+    fontSize: 17,
+    fontWeight: "900",
+    color: "#0F172A",
+    marginBottom: 10,
+  },
+  modalMessage: {
+    fontSize: 13.5,
+    color: "#475569",
+    lineHeight: 20,
+    marginBottom: 18,
+  },
+  modalOkBtn: {
+    backgroundColor: "#1D4ED8",
+    paddingVertical: 12,
+    borderRadius: 10,
+    alignItems: "center",
+  },
+  modalOkText: { fontSize: 13, fontWeight: "800", color: "#FFFFFF" },
 });

@@ -9,6 +9,9 @@ import {
   query,
   orderBy,
   serverTimestamp,
+  doc,
+  updateDoc,
+  deleteDoc,
 } from "firebase/firestore";
 import { auth, db } from "./firebaseConfig";
 
@@ -287,9 +290,9 @@ export default function App() {
       const unsubscribe = onSnapshot(
         q,
         (snapshot) => {
-          const cloudListings = snapshot.docs.map((doc) => ({
-            id: doc.id,
-            ...doc.data(),
+          const cloudListings = snapshot.docs.map((docSnap) => ({
+            id: docSnap.id,
+            ...docSnap.data(),
           }));
           setProperties([...cloudListings, ...starterProperties]);
         },
@@ -326,6 +329,31 @@ export default function App() {
     setScreen("home");
   };
 
+  const handleUpdateProperty = async (propertyId, updates) => {
+    try {
+      await updateDoc(doc(db, "properties", propertyId), updates);
+    } catch (_) {
+      setProperties((prev) =>
+        prev.map((p) => (p.id === propertyId ? { ...p, ...updates } : p))
+      );
+    }
+  };
+
+  const handleDeleteProperty = async (propertyId) => {
+    try {
+      await deleteDoc(doc(db, "properties", propertyId));
+    } catch (_) {
+      setProperties((prev) => prev.filter((p) => p.id !== propertyId));
+    }
+  };
+
+  const handleSendEnquiry = async (enquiryData) => {
+    await addDoc(collection(db, "enquiries"), {
+      ...enquiryData,
+      createdAt: serverTimestamp(),
+    });
+  };
+
   const handleLogout = async () => {
     try {
       await signOut(auth);
@@ -345,6 +373,12 @@ export default function App() {
       </SafeAreaProvider>
     );
   }
+
+  const myListings = properties.filter(
+    (p) =>
+      (user?.uid && p.ownerId === user.uid) ||
+      (user?.name && p.ownerName === user.name)
+  );
 
   return (
     <SafeAreaProvider>
@@ -398,6 +432,8 @@ export default function App() {
       {screen === "details" && (
         <PropertyDetailsScreen
           property={selectedProperty}
+          user={user}
+          onSendEnquiry={handleSendEnquiry}
           onBack={() => setScreen("home")}
           isSaved={
             selectedProperty ? favorites.includes(selectedProperty.id) : false
@@ -418,13 +454,10 @@ export default function App() {
         <ProfileScreen
           user={user}
           savedCount={favorites.length}
-          myListingsCount={
-            properties.filter(
-              (p) =>
-                (user?.uid && p.ownerId === user.uid) ||
-                (user?.name && p.ownerName === user.name)
-            ).length
-          }
+          myListingsCount={myListings.length}
+          myListings={myListings}
+          onUpdateListing={handleUpdateProperty}
+          onDeleteListing={handleDeleteProperty}
           onBack={() => setScreen("home")}
           onOpenPostProperty={() => setScreen("post")}
           onLogout={handleLogout}

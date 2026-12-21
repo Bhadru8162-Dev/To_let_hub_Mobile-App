@@ -6,8 +6,10 @@ import {
   ScrollView,
   Pressable,
   Switch,
-  Alert,
   StatusBar,
+  Image,
+  Modal,
+  TextInput,
   useWindowDimensions,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -16,6 +18,9 @@ export default function ProfileScreen({
   user,
   savedCount = 0,
   myListingsCount = 0,
+  myListings = [],
+  onUpdateListing,
+  onDeleteListing,
   onBack,
   onOpenPostProperty,
   onLogout,
@@ -28,13 +33,69 @@ export default function ProfileScreen({
   const [alertsEnabled, setAlertsEnabled] = useState(true);
   const [whatsappContact, setWhatsappContact] = useState(true);
 
+  // Edit Listing Modal State
+  const [editingItem, setEditingItem] = useState(null);
+  const [editTitle, setEditTitle] = useState("");
+  const [editRent, setEditRent] = useState("");
+  const [editPhone, setEditPhone] = useState("");
+
+  // Web-safe Modals (replaces Alert.alert)
+  const [infoModal, setInfoModal] = useState(null); // { title, msg }
+  const [deleteTarget, setDeleteTarget] = useState(null);
+
   const displayName = user?.name || "Explorer";
   const displayEmail = user?.email || "Not provided";
   const displayPhone = user?.phone || "";
   const initial = displayName[0].toUpperCase();
 
+  const totalListings =
+    myListings.length > 0 ? myListings.length : myListingsCount;
+
   const handleInfoPopup = (title, msg) => {
-    Alert.alert(title, msg);
+    setInfoModal({ title, msg });
+  };
+
+  const openEditModal = (item) => {
+    setEditingItem(item);
+    setEditTitle(item.title || "");
+    setEditRent(String(item.price || ""));
+    setEditPhone(item.ownerPhone || user?.phone || "");
+  };
+
+  const handleSaveEdit = () => {
+    if (!editingItem) return;
+    const numericRent = parseInt(editRent.replace(/[^0-9]/g, ""), 10) || 0;
+    if (!editTitle.trim() || numericRent <= 0) {
+      setInfoModal({
+        title: "Invalid Details",
+        msg: "Please enter a valid property title and monthly rent.",
+      });
+      return;
+    }
+
+    onUpdateListing?.(editingItem.id, {
+      title: editTitle.trim(),
+      price: numericRent,
+      priceLabel: `₹${numericRent.toLocaleString("en-IN")}`,
+      ownerPhone: editPhone.trim(),
+    });
+    setEditingItem(null);
+  };
+
+  const handleToggleStatus = (item) => {
+    const nextStatus = item.status === "rented" ? "available" : "rented";
+    onUpdateListing?.(item.id, { status: nextStatus });
+  };
+
+  const handleConfirmDelete = (item) => {
+    setDeleteTarget(item);
+  };
+
+  const executeDelete = () => {
+    if (deleteTarget) {
+      onDeleteListing?.(deleteTarget.id);
+      setDeleteTarget(null);
+    }
   };
 
   return (
@@ -143,7 +204,7 @@ export default function ProfileScreen({
                 ]}
               >
                 <Text style={styles.statIcon}>🏠</Text>
-                <Text style={styles.statNum}>{myListingsCount}</Text>
+                <Text style={styles.statNum}>{totalListings}</Text>
                 <Text style={styles.statLabel}>Posted Listings</Text>
               </Pressable>
 
@@ -217,15 +278,128 @@ export default function ProfileScreen({
                     Owner Mode
                   </Text>
                   <Text style={styles.modeDesc}>
-                    Post properties free & connect with tenants.
+                    Post properties free & manage your listings.
                   </Text>
                 </Pressable>
               </View>
             </View>
           </View>
 
-          {/* RIGHT COLUMN: QUICK ACTIONS + PREFERENCES + LOGOUT */}
-          <View style={[isDesktop && { flex: 1.1 }]}>
+          {/* RIGHT COLUMN: MY LISTINGS + QUICK ACTIONS + PREFERENCES + LOGOUT */}
+          <View style={[isDesktop && { flex: 1.15 }]}>
+            {/* MY LISTINGS MANAGER */}
+            <View style={styles.sectionCard}>
+              <View style={styles.sectionHeaderRow}>
+                <View>
+                  <Text style={styles.sectionHeading}>My Posted Listings</Text>
+                  <Text style={styles.sectionSub}>
+                    Edit rent, mark as rented out, or remove listings.
+                  </Text>
+                </View>
+                <Pressable
+                  onPress={onOpenPostProperty}
+                  style={styles.smallAddBtn}
+                >
+                  <Text style={styles.smallAddBtnText}>＋ New</Text>
+                </Pressable>
+              </View>
+
+              {myListings.length === 0 ? (
+                <View style={styles.emptyBox}>
+                  <Text style={{ fontSize: 24, marginBottom: 4 }}>🏘️</Text>
+                  <Text style={styles.emptyTitle}>No properties posted yet</Text>
+                  <Text style={styles.emptySub}>
+                    List your flat, room, or PG for free across India.
+                  </Text>
+                </View>
+              ) : (
+                myListings.map((item) => {
+                  const isRented = item.status === "rented";
+                  return (
+                    <View key={item.id} style={styles.listingItem}>
+                      <Image
+                        source={{ uri: item.image }}
+                        style={styles.listingThumb}
+                      />
+                      <View style={{ flex: 1 }}>
+                        <View style={styles.listingTopRow}>
+                          <Text style={styles.listingTitle} numberOfLines={1}>
+                            {item.title}
+                          </Text>
+                          <View
+                            style={[
+                              styles.statusPill,
+                              isRented && styles.statusPillRented,
+                            ]}
+                          >
+                            <Text
+                              style={[
+                                styles.statusPillText,
+                                isRented && { color: "#991B1B" },
+                              ]}
+                            >
+                              {isRented ? "Rented Out" : "Available"}
+                            </Text>
+                          </View>
+                        </View>
+                        <Text style={styles.listingMeta} numberOfLines={1}>
+                          📍 {item.location || item.city} •{" "}
+                          {item.priceLabel || `₹${item.price}`} /mo
+                        </Text>
+
+                        <View style={styles.listingActionsRow}>
+                          <Pressable
+                            onPress={() => openEditModal(item)}
+                            style={styles.miniActionBtn}
+                          >
+                            <Text style={styles.miniActionText}>✏️ Edit</Text>
+                          </Pressable>
+
+                          <Pressable
+                            onPress={() => handleToggleStatus(item)}
+                            style={[
+                              styles.miniActionBtn,
+                              isRented
+                                ? { backgroundColor: "#ECFDF5" }
+                                : { backgroundColor: "#FEF3C7" },
+                            ]}
+                          >
+                            <Text
+                              style={[
+                                styles.miniActionText,
+                                isRented
+                                  ? { color: "#065F46" }
+                                  : { color: "#92400E" },
+                              ]}
+                            >
+                              {isRented ? "✓ Mark Available" : "🔒 Mark Rented"}
+                            </Text>
+                          </Pressable>
+
+                          <Pressable
+                            onPress={() => handleConfirmDelete(item)}
+                            style={[
+                              styles.miniActionBtn,
+                              { backgroundColor: "#FEF2F2" },
+                            ]}
+                          >
+                            <Text
+                              style={[
+                                styles.miniActionText,
+                                { color: "#DC2626" },
+                              ]}
+                            >
+                              🗑️ Delete
+                            </Text>
+                          </Pressable>
+                        </View>
+                      </View>
+                    </View>
+                  );
+                })
+              )}
+            </View>
+
             {/* QUICK ACTIONS */}
             <View style={styles.sectionCard}>
               <Text style={styles.sectionHeading}>Quick Actions</Text>
@@ -246,7 +420,9 @@ export default function ProfileScreen({
                   <Text style={{ fontSize: 16 }}>➕</Text>
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.actionTitle}>Post a New Rental Property</Text>
+                  <Text style={styles.actionTitle}>
+                    Post a New Rental Property
+                  </Text>
                   <Text style={styles.actionSub}>
                     Free listing across any Indian city or state
                   </Text>
@@ -258,6 +434,7 @@ export default function ProfileScreen({
                 onPress={onBack}
                 style={({ hovered }) => [
                   styles.actionRow,
+                  { borderBottomWidth: 0 },
                   hovered && styles.actionRowHover,
                 ]}
               >
@@ -272,36 +449,6 @@ export default function ProfileScreen({
                   </Text>
                   <Text style={styles.actionSub}>
                     Browse flats, rooms, PGs & homes near you
-                  </Text>
-                </View>
-                <Text style={styles.actionArrow}>→</Text>
-              </Pressable>
-
-              <Pressable
-                onPress={() =>
-                  handleInfoPopup(
-                    "My Listings & Enquiries",
-                    myListingsCount > 0
-                      ? `You currently have ${myListingsCount} posted listing(s). Full edit & enquiry inbox is coming in the next update.`
-                      : "You haven't posted any properties yet. Tap 'Post a New Rental Property' to get started."
-                  )
-                }
-                style={({ hovered }) => [
-                  styles.actionRow,
-                  hovered && styles.actionRowHover,
-                ]}
-              >
-                <View
-                  style={[styles.actionIconBox, { backgroundColor: "#FEF3C7" }]}
-                >
-                  <Text style={{ fontSize: 16 }}>📋</Text>
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.actionTitle}>
-                    My Listings & Enquiries
-                  </Text>
-                  <Text style={styles.actionSub}>
-                    {myListingsCount} active listing(s) on your account
                   </Text>
                 </View>
                 <Text style={styles.actionArrow}>→</Text>
@@ -367,7 +514,9 @@ export default function ProfileScreen({
                   <Text style={{ fontSize: 15 }}>🛡️</Text>
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.actionTitle}>Safety & Scam Prevention</Text>
+                  <Text style={styles.actionTitle}>
+                    Safety & Scam Prevention
+                  </Text>
                 </View>
                 <Text style={styles.actionArrow}>→</Text>
               </Pressable>
@@ -417,6 +566,124 @@ export default function ProfileScreen({
 
         <View style={{ height: 28 }} />
       </ScrollView>
+
+      {/* EDIT LISTING MODAL */}
+      <Modal
+        visible={!!editingItem}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setEditingItem(null)}
+      >
+        <Pressable
+          style={styles.modalBackdrop}
+          onPress={() => setEditingItem(null)}
+        >
+          <Pressable style={styles.modalCard} onPress={() => {}}>
+            <Text style={styles.modalTitle}>Edit Property Listing</Text>
+
+            <Text style={styles.modalLabel}>Property Title</Text>
+            <TextInput
+              style={styles.modalInput}
+              value={editTitle}
+              onChangeText={setEditTitle}
+              placeholder="e.g., Modern 2 BHK Flat"
+            />
+
+            <Text style={styles.modalLabel}>Monthly Rent (₹)</Text>
+            <TextInput
+              style={styles.modalInput}
+              value={editRent}
+              onChangeText={setEditRent}
+              keyboardType="numeric"
+              placeholder="e.g., 14000"
+            />
+
+            <Text style={styles.modalLabel}>Owner Contact Phone</Text>
+            <TextInput
+              style={styles.modalInput}
+              value={editPhone}
+              onChangeText={setEditPhone}
+              keyboardType="phone-pad"
+              placeholder="e.g., +91 98480 12345"
+            />
+
+            <View style={styles.modalBtnsRow}>
+              <Pressable
+                onPress={() => setEditingItem(null)}
+                style={styles.modalCancelBtn}
+              >
+                <Text style={styles.modalCancelText}>Cancel</Text>
+              </Pressable>
+              <Pressable onPress={handleSaveEdit} style={styles.modalSaveBtn}>
+                <Text style={styles.modalSaveText}>Save Changes</Text>
+              </Pressable>
+            </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
+
+      {/* DELETE CONFIRMATION MODAL */}
+      <Modal
+        visible={!!deleteTarget}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setDeleteTarget(null)}
+      >
+        <Pressable
+          style={styles.modalBackdrop}
+          onPress={() => setDeleteTarget(null)}
+        >
+          <Pressable style={styles.modalCard} onPress={() => {}}>
+            <Text style={styles.modalTitle}>Delete Listing</Text>
+            <Text style={styles.modalMessage}>
+              Are you sure you want to permanently remove{" "}
+              <Text style={{ fontWeight: "800", color: "#0F172A" }}>
+                "{deleteTarget?.title}"
+              </Text>
+              ?
+            </Text>
+
+            <View style={styles.modalBtnsRow}>
+              <Pressable
+                onPress={() => setDeleteTarget(null)}
+                style={styles.modalCancelBtn}
+              >
+                <Text style={styles.modalCancelText}>Cancel</Text>
+              </Pressable>
+              <Pressable
+                onPress={executeDelete}
+                style={styles.modalDeleteBtn}
+              >
+                <Text style={styles.modalSaveText}>Delete</Text>
+              </Pressable>
+            </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
+
+      {/* INFO MODAL (Safety, Support, & Validation) */}
+      <Modal
+        visible={!!infoModal}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setInfoModal(null)}
+      >
+        <Pressable
+          style={styles.modalBackdrop}
+          onPress={() => setInfoModal(null)}
+        >
+          <Pressable style={styles.modalCard} onPress={() => {}}>
+            <Text style={styles.modalTitle}>{infoModal?.title}</Text>
+            <Text style={styles.modalMessage}>{infoModal?.msg}</Text>
+            <Pressable
+              onPress={() => setInfoModal(null)}
+              style={styles.modalSaveBtn}
+            >
+              <Text style={styles.modalSaveText}>Got It</Text>
+            </Pressable>
+          </Pressable>
+        </Pressable>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -564,6 +831,12 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "#E2E8F0",
   },
+  sectionHeaderRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "flex-start",
+    gap: 10,
+  },
   sectionHeading: { fontSize: 16, fontWeight: "900", color: "#0F172A" },
   sectionSub: {
     fontSize: 12,
@@ -571,6 +844,77 @@ const styles = StyleSheet.create({
     marginTop: 2,
     marginBottom: 12,
   },
+  smallAddBtn: {
+    backgroundColor: "#EFF6FF",
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
+  },
+  smallAddBtnText: { color: "#1D4ED8", fontSize: 11.5, fontWeight: "800" },
+
+  // MY LISTINGS
+  emptyBox: {
+    backgroundColor: "#F8FAFC",
+    borderRadius: 12,
+    padding: 18,
+    alignItems: "center",
+    borderWidth: 1,
+    borderColor: "#E2E8F0",
+  },
+  emptyTitle: { fontSize: 13.5, fontWeight: "800", color: "#0F172A" },
+  emptySub: {
+    fontSize: 11.5,
+    color: "#64748B",
+    marginTop: 2,
+    textAlign: "center",
+  },
+  listingItem: {
+    flexDirection: "row",
+    gap: 12,
+    paddingVertical: 12,
+    borderTopWidth: 1,
+    borderTopColor: "#F1F5F9",
+  },
+  listingThumb: {
+    width: 68,
+    height: 68,
+    borderRadius: 10,
+    backgroundColor: "#E2E8F0",
+  },
+  listingTopRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 6,
+  },
+  listingTitle: {
+    fontSize: 13.5,
+    fontWeight: "800",
+    color: "#0F172A",
+    flex: 1,
+  },
+  statusPill: {
+    backgroundColor: "#ECFDF5",
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+    borderRadius: 6,
+  },
+  statusPillRented: { backgroundColor: "#FEE2E2" },
+  statusPillText: { fontSize: 10, fontWeight: "800", color: "#065F46" },
+  listingMeta: { fontSize: 11.5, color: "#64748B", marginTop: 2 },
+  listingActionsRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 6,
+    marginTop: 8,
+  },
+  miniActionBtn: {
+    backgroundColor: "#F1F5F9",
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+    borderRadius: 7,
+  },
+  miniActionText: { fontSize: 11, fontWeight: "700", color: "#0F172A" },
 
   // ACCOUNT MODE
   modeRow: { flexDirection: "row", gap: 10 },
@@ -654,4 +998,77 @@ const styles = StyleSheet.create({
     marginTop: 12,
     fontWeight: "600",
   },
+
+  // MODALS
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: "rgba(15,23,42,0.7)",
+    justifyContent: "center",
+    alignItems: "center",
+    padding: 20,
+  },
+  modalCard: {
+    width: "100%",
+    maxWidth: 400,
+    backgroundColor: "#FFFFFF",
+    borderRadius: 18,
+    padding: 20,
+  },
+  modalTitle: {
+    fontSize: 17,
+    fontWeight: "900",
+    color: "#0F172A",
+    marginBottom: 10,
+  },
+  modalMessage: {
+    fontSize: 13.5,
+    color: "#475569",
+    lineHeight: 20,
+    marginBottom: 18,
+  },
+  modalLabel: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: "#334155",
+    marginTop: 10,
+    marginBottom: 4,
+  },
+  modalInput: {
+    backgroundColor: "#F8FAFC",
+    borderWidth: 1,
+    borderColor: "#CBD5E1",
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontSize: 13,
+    color: "#0F172A",
+  },
+  modalBtnsRow: {
+    flexDirection: "row",
+    gap: 10,
+    marginTop: 18,
+  },
+  modalCancelBtn: {
+    flex: 1,
+    backgroundColor: "#F1F5F9",
+    paddingVertical: 12,
+    borderRadius: 10,
+    alignItems: "center",
+  },
+  modalCancelText: { fontSize: 13, fontWeight: "800", color: "#475569" },
+  modalSaveBtn: {
+    flex: 1,
+    backgroundColor: "#1D4ED8",
+    paddingVertical: 12,
+    borderRadius: 10,
+    alignItems: "center",
+  },
+  modalDeleteBtn: {
+    flex: 1,
+    backgroundColor: "#DC2626",
+    paddingVertical: 12,
+    borderRadius: 10,
+    alignItems: "center",
+  },
+  modalSaveText: { fontSize: 13, fontWeight: "800", color: "#FFFFFF" },
 });
