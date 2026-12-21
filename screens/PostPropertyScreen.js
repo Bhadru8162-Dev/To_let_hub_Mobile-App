@@ -8,6 +8,7 @@ import {
   TouchableOpacity,
   Alert,
   StatusBar,
+  useWindowDimensions,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -36,6 +37,16 @@ const sampleImages = [
 ];
 
 export default function PostPropertyScreen({ user, onBack, onAddProperty }) {
+  const { width } = useWindowDimensions();
+  const isSmallMobile = width < 520;
+  const isTabletOrDesktop = width >= 768;
+
+  const contentContainer = {
+    width: "100%",
+    maxWidth: 760,
+    alignSelf: "center",
+  };
+
   const [title, setTitle] = useState("");
   const [location, setLocation] = useState("");
   const [rent, setRent] = useState("");
@@ -93,160 +104,177 @@ export default function PostPropertyScreen({ user, onBack, onAddProperty }) {
 
       {/* TOP BAR */}
       <View style={styles.topBar}>
-        <TouchableOpacity style={styles.backBtn} onPress={onBack}>
-          <Text style={styles.backBtnText}>← Cancel</Text>
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Post Rental Property</Text>
-        <View style={{ width: 60 }} />
+        <View style={[contentContainer, styles.topBarInner]}>
+          <TouchableOpacity style={styles.backBtn} onPress={onBack}>
+            <Text style={styles.backBtnText}>← Cancel</Text>
+          </TouchableOpacity>
+          <Text style={styles.headerTitle}>Post Rental Property</Text>
+          <View style={{ width: 60 }} />
+        </View>
       </View>
 
       <ScrollView
-        contentContainerStyle={styles.formContent}
+        contentContainerStyle={[
+          styles.formContent,
+          { padding: isTabletOrDesktop ? 28 : 18 },
+        ]}
         showsVerticalScrollIndicator={false}
       >
-        <Text style={styles.sectionNote}>
-          Fill in your property details to connect directly with tenants in
-          Hyderabad.
-        </Text>
+        <View style={contentContainer}>
+          <Text style={styles.sectionNote}>
+            Fill in your property details to connect directly with tenants in
+            Hyderabad.
+          </Text>
 
-        {/* PROPERTY TITLE */}
-        <Text style={styles.label}>Property Title *</Text>
-        <TextInput
-          style={styles.input}
-          placeholder="e.g., Spacious 2 BHK Flat near Metro"
-          value={title}
-          onChangeText={setTitle}
-        />
+          {/* PROPERTY TITLE */}
+          <Text style={styles.label}>Property Title *</Text>
+          <TextInput
+            style={styles.input}
+            placeholder="e.g., Spacious 2 BHK Flat near Metro"
+            value={title}
+            onChangeText={setTitle}
+          />
 
-        {/* LOCATION */}
-        <Text style={styles.label}>Locality / Area in Hyderabad *</Text>
-        <TextInput
-          style={styles.input}
-          placeholder="e.g., Kukatpally, Madhapur, Dilsukhnagar"
-          value={location}
-          onChangeText={setLocation}
-        />
+          {/* LOCATION */}
+          <Text style={styles.label}>Locality / Area in Hyderabad *</Text>
+          <TextInput
+            style={styles.input}
+            placeholder="e.g., Kukatpally, Madhapur, Dilsukhnagar"
+            value={location}
+            onChangeText={setLocation}
+          />
 
-        {/* RENT & DEPOSIT */}
-        <View style={styles.rowTwo}>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.label}>Monthly Rent (₹) *</Text>
-            <TextInput
-              style={styles.input}
-              placeholder="e.g., 14000"
-              keyboardType="numeric"
-              value={rent}
-              onChangeText={setRent}
-            />
+          {/* RENT & DEPOSIT */}
+          <View
+            style={[
+              styles.rowTwo,
+              isSmallMobile && { flexDirection: "column" },
+            ]}
+          >
+            <View style={{ flex: 1 }}>
+              <Text style={styles.label}>Monthly Rent (₹) *</Text>
+              <TextInput
+                style={styles.input}
+                placeholder="e.g., 14000"
+                keyboardType="numeric"
+                value={rent}
+                onChangeText={setRent}
+              />
+            </View>
+
+            <View style={{ flex: 1 }}>
+              <Text style={styles.label}>Security Deposit</Text>
+              <TextInput
+                style={styles.input}
+                placeholder="e.g., 2 Months Rent"
+                value={deposit}
+                onChangeText={setDeposit}
+              />
+            </View>
           </View>
 
-          <View style={{ flex: 1 }}>
-            <Text style={styles.label}>Security Deposit</Text>
-            <TextInput
-              style={styles.input}
-              placeholder="e.g., 2 Months Rent"
-              value={deposit}
-              onChangeText={setDeposit}
-            />
-          </View>
-        </View>
-
-        {/* CATEGORY / TENANT TYPE */}
-        <Text style={styles.label}>Property Category / Preferred Tenant</Text>
-        <View style={styles.chipWrap}>
-          {propertyTypes.map((type) => {
-            const active = selectedType === type;
-            return (
-              <TouchableOpacity
-                key={type}
-                style={[styles.typeChip, active && styles.typeChipActive]}
-                onPress={() => setSelectedType(type)}
-              >
-                <Text
-                  style={[
-                    styles.typeChipText,
-                    active && styles.typeChipTextActive,
-                  ]}
+          {/* CATEGORY / TENANT TYPE */}
+          <Text style={styles.label}>Property Category / Preferred Tenant</Text>
+          <View style={styles.chipWrap}>
+            {propertyTypes.map((type) => {
+              const active = selectedType === type;
+              return (
+                <TouchableOpacity
+                  key={type}
+                  style={[styles.typeChip, active && styles.typeChipActive]}
+                  onPress={() => setSelectedType(type)}
                 >
-                  {type}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
-
-        {/* SPECS ROW */}
-        <View style={styles.rowThree}>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.label}>Bedrooms</Text>
-            <TextInput
-              style={styles.input}
-              placeholder="2 Beds"
-              value={bedrooms}
-              onChangeText={setBedrooms}
-            />
+                  <Text
+                    style={[
+                      styles.typeChipText,
+                      active && styles.typeChipTextActive,
+                    ]}
+                  >
+                    {type}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
           </View>
 
-          <View style={{ flex: 1 }}>
-            <Text style={styles.label}>Bathrooms</Text>
-            <TextInput
-              style={styles.input}
-              placeholder="2 Baths"
-              value={bathrooms}
-              onChangeText={setBathrooms}
-            />
+          {/* SPECS ROW */}
+          <View
+            style={[
+              styles.rowThree,
+              isSmallMobile && { flexDirection: "column" },
+            ]}
+          >
+            <View style={{ flex: 1 }}>
+              <Text style={styles.label}>Bedrooms</Text>
+              <TextInput
+                style={styles.input}
+                placeholder="2 Beds"
+                value={bedrooms}
+                onChangeText={setBedrooms}
+              />
+            </View>
+
+            <View style={{ flex: 1 }}>
+              <Text style={styles.label}>Bathrooms</Text>
+              <TextInput
+                style={styles.input}
+                placeholder="2 Baths"
+                value={bathrooms}
+                onChangeText={setBathrooms}
+              />
+            </View>
+
+            <View style={{ flex: 1 }}>
+              <Text style={styles.label}>Area</Text>
+              <TextInput
+                style={styles.input}
+                placeholder="1100 sq.ft"
+                value={area}
+                onChangeText={setArea}
+              />
+            </View>
           </View>
 
-          <View style={{ flex: 1 }}>
-            <Text style={styles.label}>Area</Text>
-            <TextInput
-              style={styles.input}
-              placeholder="1100 sq.ft"
-              value={area}
-              onChangeText={setArea}
-            />
-          </View>
-        </View>
-
-        {/* SAMPLE PHOTO SELECTOR */}
-        <Text style={styles.label}>Select Property Cover Photo</Text>
-        <View style={styles.chipWrap}>
-          {sampleImages.map((img) => {
-            const active = selectedImage === img.url;
-            return (
-              <TouchableOpacity
-                key={img.label}
-                style={[styles.typeChip, active && styles.typeChipActive]}
-                onPress={() => setSelectedImage(img.url)}
-              >
-                <Text
-                  style={[
-                    styles.typeChipText,
-                    active && styles.typeChipTextActive,
-                  ]}
+          {/* SAMPLE PHOTO SELECTOR */}
+          <Text style={styles.label}>Select Property Cover Photo</Text>
+          <View style={styles.chipWrap}>
+            {sampleImages.map((img) => {
+              const active = selectedImage === img.url;
+              return (
+                <TouchableOpacity
+                  key={img.label}
+                  style={[styles.typeChip, active && styles.typeChipActive]}
+                  onPress={() => setSelectedImage(img.url)}
                 >
-                  📷 {img.label}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
+                  <Text
+                    style={[
+                      styles.typeChipText,
+                      active && styles.typeChipTextActive,
+                    ]}
+                  >
+                    📷 {img.label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+
+          {/* DESCRIPTION */}
+          <Text style={styles.label}>Property Description</Text>
+          <TextInput
+            style={[styles.input, { height: 85, textAlignVertical: "top" }]}
+            multiline
+            placeholder="Mention parking, water supply, nearby landmarks, floor number..."
+            value={description}
+            onChangeText={setDescription}
+          />
+
+          <TouchableOpacity style={styles.publishBtn} onPress={handlePublish}>
+            <Text style={styles.publishBtnText}>Publish Property Now →</Text>
+          </TouchableOpacity>
+
+          <View style={{ height: 30 }} />
         </View>
-
-        {/* DESCRIPTION */}
-        <Text style={styles.label}>Property Description</Text>
-        <TextInput
-          style={[styles.input, { height: 85, textAlignVertical: "top" }]}
-          multiline
-          placeholder="Mention parking, water supply, nearby landmarks, floor number..."
-          value={description}
-          onChangeText={setDescription}
-        />
-
-        <TouchableOpacity style={styles.publishBtn} onPress={handlePublish}>
-          <Text style={styles.publishBtnText}>Publish Property Now →</Text>
-        </TouchableOpacity>
-
-        <View style={{ height: 30 }} />
       </ScrollView>
     </SafeAreaView>
   );
@@ -258,6 +286,8 @@ const styles = StyleSheet.create({
     backgroundColor: "#0F172A",
     paddingHorizontal: 16,
     paddingVertical: 14,
+  },
+  topBarInner: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",

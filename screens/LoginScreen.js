@@ -8,6 +8,7 @@ import {
   ActivityIndicator,
   ScrollView,
   StatusBar,
+  useWindowDimensions,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import {
@@ -18,6 +19,10 @@ import { doc, getDoc } from "firebase/firestore";
 import { auth, db } from "../firebaseConfig";
 
 export default function LoginScreen({ onNavigate, onAuthSuccess }) {
+  const { width } = useWindowDimensions();
+  const isSmallMobile = width < 420;
+  const isTabletOrDesktop = width >= 768;
+
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -116,10 +121,21 @@ export default function LoginScreen({ onNavigate, onAuthSuccess }) {
       <StatusBar backgroundColor="#0B1120" barStyle="light-content" />
 
       <ScrollView
-        contentContainerStyle={styles.scrollCenter}
+        contentContainerStyle={[
+          styles.scrollCenter,
+          { padding: isSmallMobile ? 14 : isTabletOrDesktop ? 32 : 20 },
+        ]}
         showsVerticalScrollIndicator={false}
       >
-        <View style={styles.authCard}>
+        <View
+          style={[
+            styles.authCard,
+            {
+              padding: isSmallMobile ? 20 : isTabletOrDesktop ? 32 : 26,
+              maxWidth: isTabletOrDesktop ? 460 : 440,
+            },
+          ]}
+        >
           {/* TOP BACK & BRAND */}
           <View style={styles.topRow}>
             <Pressable
@@ -139,7 +155,11 @@ export default function LoginScreen({ onNavigate, onAuthSuccess }) {
 
           {!forgotMode ? (
             <>
-              <Text style={styles.title}>Welcome Back</Text>
+              <Text
+                style={[styles.title, isSmallMobile && { fontSize: 23 }]}
+              >
+                Welcome Back
+              </Text>
               <Text style={styles.subtitle}>
                 Sign in to access Hyderabad rentals, saved homes, and owner
                 tools.
@@ -234,7 +254,11 @@ export default function LoginScreen({ onNavigate, onAuthSuccess }) {
             </>
           ) : (
             <>
-              <Text style={styles.title}>Reset Password</Text>
+              <Text
+                style={[styles.title, isSmallMobile && { fontSize: 23 }]}
+              >
+                Reset Password
+              </Text>
               <Text style={styles.subtitle}>
                 Enter your registered email address and we will send you a link
                 to set a new password.

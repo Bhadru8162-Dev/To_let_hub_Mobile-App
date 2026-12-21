@@ -9,6 +9,7 @@ import {
   ActivityIndicator,
   StatusBar,
   Platform,
+  useWindowDimensions,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import {
@@ -27,6 +28,11 @@ const EMAILJS_TEMPLATE_ID = "template_ibycvcw";
 const EMAILJS_PUBLIC_KEY = "ru6p7bpnXptbkSpXJ";
 
 export default function RegisterScreen({ onNavigate, onAuthSuccess }) {
+  const { width } = useWindowDimensions();
+  const isVerySmall = width < 400;
+  const isSmallMobile = width < 420;
+  const isTabletOrDesktop = width >= 768;
+
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
@@ -288,10 +294,21 @@ export default function RegisterScreen({ onNavigate, onAuthSuccess }) {
       <StatusBar backgroundColor="#0B1120" barStyle="light-content" />
 
       <ScrollView
-        contentContainerStyle={styles.scrollCenter}
+        contentContainerStyle={[
+          styles.scrollCenter,
+          { padding: isSmallMobile ? 14 : isTabletOrDesktop ? 32 : 20 },
+        ]}
         showsVerticalScrollIndicator={false}
       >
-        <View style={styles.authCard}>
+        <View
+          style={[
+            styles.authCard,
+            {
+              padding: isSmallMobile ? 20 : isTabletOrDesktop ? 32 : 26,
+              maxWidth: isTabletOrDesktop ? 480 : 460,
+            },
+          ]}
+        >
           {/* TOP BAR */}
           <View style={styles.topRow}>
             <Pressable
@@ -309,7 +326,9 @@ export default function RegisterScreen({ onNavigate, onAuthSuccess }) {
             </View>
           </View>
 
-          <Text style={styles.title}>Create Account</Text>
+          <Text style={[styles.title, isSmallMobile && { fontSize: 23 }]}>
+            Create Account
+          </Text>
           <Text style={styles.subtitle}>
             Choose Email OTP or Mobile OTP verification to join ToLetHub.
           </Text>
@@ -328,7 +347,12 @@ export default function RegisterScreen({ onNavigate, onAuthSuccess }) {
 
           {/* ROLE SELECTOR */}
           <Text style={styles.label}>Select Account Type</Text>
-          <View style={styles.roleRow}>
+          <View
+            style={[
+              styles.roleRow,
+              isVerySmall && { flexDirection: "column" },
+            ]}
+          >
             <Pressable
               style={[styles.roleButton, role === "Tenant" && styles.roleActive]}
               onPress={() => !otpSent && setRole("Tenant")}
@@ -417,7 +441,12 @@ export default function RegisterScreen({ onNavigate, onAuthSuccess }) {
 
           {/* 2-OPTION VERIFICATION SELECTOR: EMAIL OTP OR MOBILE OTP */}
           <Text style={styles.label}>Verify Account Using</Text>
-          <View style={styles.roleRow}>
+          <View
+            style={[
+              styles.roleRow,
+              isVerySmall && { flexDirection: "column" },
+            ]}
+          >
             <Pressable
               style={[
                 styles.roleButton,
@@ -507,7 +536,10 @@ export default function RegisterScreen({ onNavigate, onAuthSuccess }) {
               </Text>
 
               <TextInput
-                style={styles.otpInput}
+                style={[
+                  styles.otpInput,
+                  isVerySmall && { fontSize: 18, letterSpacing: 5 },
+                ]}
                 placeholder="000000"
                 placeholderTextColor="#94A3B8"
                 keyboardType="number-pad"
@@ -712,6 +744,8 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
+    flexWrap: "wrap",
+    gap: 6,
   },
   otpTitle: { fontSize: 15, fontWeight: "900", color: "#0F172A" },
   timerBadge: {

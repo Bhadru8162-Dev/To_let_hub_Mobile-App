@@ -6,6 +6,7 @@ import {
   ScrollView,
   TouchableOpacity,
   StatusBar,
+  useWindowDimensions,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -18,6 +19,16 @@ export default function ProfileScreen({
   savedCount,
   myListingsCount,
 }) {
+  const { width } = useWindowDimensions();
+  const isSmallMobile = width < 420;
+  const isTabletOrDesktop = width >= 768;
+
+  const contentContainer = {
+    width: "100%",
+    maxWidth: 680,
+    alignSelf: "center",
+  };
+
   const currentRole = user?.role || "Tenant";
 
   return (
@@ -26,115 +37,136 @@ export default function ProfileScreen({
 
       {/* TOP BAR */}
       <View style={styles.topBar}>
-        <TouchableOpacity style={styles.backBtn} onPress={onBack}>
-          <Text style={styles.backBtnText}>← Home</Text>
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>My Profile</Text>
-        <View style={{ width: 60 }} />
+        <View style={[contentContainer, styles.topBarInner]}>
+          <TouchableOpacity style={styles.backBtn} onPress={onBack}>
+            <Text style={styles.backBtnText}>← Home</Text>
+          </TouchableOpacity>
+          <Text style={styles.headerTitle}>My Profile</Text>
+          <View style={{ width: 60 }} />
+        </View>
       </View>
 
-      <ScrollView contentContainerStyle={styles.content}>
-        {/* USER PROFILE CARD */}
-        <View style={styles.profileCard}>
-          <View style={styles.avatar}>
-            <Text style={styles.avatarText}>
-              {(user?.name || "U")[0].toUpperCase()}
-            </Text>
-          </View>
-          <Text style={styles.userName}>{user?.name || "ToLetHub User"}</Text>
-          <Text style={styles.userEmail}>
-            {user?.email || "user@tolethub.com"}
-          </Text>
-          {user?.phone ? (
-            <Text style={styles.userPhone}>📞 {user.phone}</Text>
-          ) : null}
-
-          <View style={styles.roleBadge}>
-            <Text style={styles.roleBadgeText}>
-              {currentRole === "Owner" ? "🏡 Property Owner" : "🔍 Tenant Account"}
-            </Text>
-          </View>
-        </View>
-
-        {/* STATS SUMMARY */}
-        <View style={styles.statsRow}>
-          <View style={styles.statBox}>
-            <Text style={styles.statNum}>{savedCount}</Text>
-            <Text style={styles.statLabel}>Saved Homes</Text>
-          </View>
-          <View style={styles.statBox}>
-            <Text style={styles.statNum}>{myListingsCount}</Text>
-            <Text style={styles.statLabel}>Posted Listings</Text>
-          </View>
-        </View>
-
-        {/* SWITCH ACCOUNT MODE */}
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>Account Mode</Text>
-          <Text style={styles.cardSub}>
-            Switch between Tenant mode (finding homes) and Owner mode (listing
-            properties).
-          </Text>
-
-          <View style={styles.switchRow}>
-            <TouchableOpacity
-              style={[
-                styles.modeBtn,
-                currentRole === "Tenant" && styles.modeBtnActive,
-              ]}
-              onPress={() => onSwitchRole("Tenant")}
-            >
-              <Text
-                style={[
-                  styles.modeBtnText,
-                  currentRole === "Tenant" && styles.modeBtnTextActive,
-                ]}
-              >
-                🔍 Tenant Mode
+      <ScrollView
+        contentContainerStyle={[
+          styles.content,
+          { padding: isTabletOrDesktop ? 28 : 16 },
+        ]}
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={contentContainer}>
+          {/* USER PROFILE CARD */}
+          <View style={styles.profileCard}>
+            <View style={styles.avatar}>
+              <Text style={styles.avatarText}>
+                {(user?.name || "U")[0].toUpperCase()}
               </Text>
+            </View>
+            <Text style={styles.userName}>{user?.name || "ToLetHub User"}</Text>
+            <Text style={styles.userEmail}>
+              {user?.email || "user@tolethub.com"}
+            </Text>
+            {user?.phone ? (
+              <Text style={styles.userPhone}>📞 {user.phone}</Text>
+            ) : null}
+
+            <View style={styles.roleBadge}>
+              <Text style={styles.roleBadgeText}>
+                {currentRole === "Owner"
+                  ? "🏡 Property Owner"
+                  : "🔍 Tenant Account"}
+              </Text>
+            </View>
+          </View>
+
+          {/* STATS SUMMARY */}
+          <View style={styles.statsRow}>
+            <View style={styles.statBox}>
+              <Text style={styles.statNum}>{savedCount}</Text>
+              <Text style={styles.statLabel}>Saved Homes</Text>
+            </View>
+            <View style={styles.statBox}>
+              <Text style={styles.statNum}>{myListingsCount}</Text>
+              <Text style={styles.statLabel}>Posted Listings</Text>
+            </View>
+          </View>
+
+          {/* SWITCH ACCOUNT MODE */}
+          <View style={styles.card}>
+            <Text style={styles.cardTitle}>Account Mode</Text>
+            <Text style={styles.cardSub}>
+              Switch between Tenant mode (finding homes) and Owner mode (listing
+              properties).
+            </Text>
+
+            <View
+              style={[
+                styles.switchRow,
+                isSmallMobile && { flexDirection: "column" },
+              ]}
+            >
+              <TouchableOpacity
+                style={[
+                  styles.modeBtn,
+                  currentRole === "Tenant" && styles.modeBtnActive,
+                ]}
+                onPress={() => onSwitchRole("Tenant")}
+              >
+                <Text
+                  style={[
+                    styles.modeBtnText,
+                    currentRole === "Tenant" && styles.modeBtnTextActive,
+                  ]}
+                >
+                  🔍 Tenant Mode
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[
+                  styles.modeBtn,
+                  currentRole === "Owner" && styles.modeBtnActive,
+                ]}
+                onPress={() => onSwitchRole("Owner")}
+              >
+                <Text
+                  style={[
+                    styles.modeBtnText,
+                    currentRole === "Owner" && styles.modeBtnTextActive,
+                  ]}
+                >
+                  🏡 Owner Mode
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+
+          {/* QUICK ACTIONS */}
+          <View style={styles.card}>
+            <Text style={styles.cardTitle}>Quick Actions</Text>
+
+            <TouchableOpacity
+              style={styles.actionRow}
+              onPress={onOpenPostProperty}
+            >
+              <Text style={styles.actionText}>
+                ➕ Post a New Rental Property
+              </Text>
+              <Text style={styles.arrow}>→</Text>
             </TouchableOpacity>
 
-            <TouchableOpacity
-              style={[
-                styles.modeBtn,
-                currentRole === "Owner" && styles.modeBtnActive,
-              ]}
-              onPress={() => onSwitchRole("Owner")}
-            >
-              <Text
-                style={[
-                  styles.modeBtnText,
-                  currentRole === "Owner" && styles.modeBtnTextActive,
-                ]}
-              >
-                🏡 Owner Mode
+            <TouchableOpacity style={styles.actionRow} onPress={onBack}>
+              <Text style={styles.actionText}>
+                🏠 Browse Hyderabad Listings
               </Text>
+              <Text style={styles.arrow}>→</Text>
             </TouchableOpacity>
           </View>
-        </View>
 
-        {/* QUICK ACTIONS */}
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>Quick Actions</Text>
-
-          <TouchableOpacity
-            style={styles.actionRow}
-            onPress={onOpenPostProperty}
-          >
-            <Text style={styles.actionText}>➕ Post a New Rental Property</Text>
-            <Text style={styles.arrow}>→</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity style={styles.actionRow} onPress={onBack}>
-            <Text style={styles.actionText}>🏠 Browse Hyderabad Listings</Text>
-            <Text style={styles.arrow}>→</Text>
+          {/* LOGOUT */}
+          <TouchableOpacity style={styles.logoutBtn} onPress={onLogout}>
+            <Text style={styles.logoutBtnText}>Logout from ToLetHub</Text>
           </TouchableOpacity>
         </View>
-
-        {/* LOGOUT */}
-        <TouchableOpacity style={styles.logoutBtn} onPress={onLogout}>
-          <Text style={styles.logoutBtnText}>Logout from ToLetHub</Text>
-        </TouchableOpacity>
       </ScrollView>
     </SafeAreaView>
   );
@@ -146,6 +178,8 @@ const styles = StyleSheet.create({
     backgroundColor: "#0F172A",
     paddingHorizontal: 16,
     paddingVertical: 14,
+  },
+  topBarInner: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",

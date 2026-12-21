@@ -9,6 +9,7 @@ import {
   Pressable,
   Modal,
   StatusBar,
+  useWindowDimensions,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -52,6 +53,21 @@ const properties = [
 ];
 
 export default function LandingScreen({ onNavigate }) {
+  const { width } = useWindowDimensions();
+  const isMobile = width < 768;
+  const isTablet = width >= 768 && width < 1024;
+  const isDesktop = width >= 1024;
+
+  const contentContainer = {
+    width: "100%",
+    maxWidth: 1200,
+    alignSelf: "center",
+  };
+
+  const statWidth = isMobile ? "48.5%" : "23.5%";
+  const categoryWidth = isDesktop ? "15.5%" : isTablet ? "31.8%" : "48.5%";
+  const propertyCardWidth = isDesktop ? "31.8%" : isTablet ? "48.5%" : "100%";
+
   const scrollViewRef = useRef(null);
   const [sectionOffsets, setSectionOffsets] = useState({});
   const [menuOpen, setMenuOpen] = useState(false);
@@ -117,66 +133,101 @@ export default function LandingScreen({ onNavigate }) {
 
       {/* HEADER */}
       <View style={styles.header}>
-        <Pressable
-          style={styles.logo}
-          onPress={() => scrollToSection("home")}
+        <View
+          style={[
+            contentContainer,
+            styles.headerInner,
+            { paddingHorizontal: isMobile ? 14 : 24 },
+          ]}
         >
-          <View style={styles.logoIcon}>
-            <Text style={{ fontSize: 17 }}>🏠</Text>
-          </View>
-          <View>
-            <Text style={styles.logoTitle}>ToLetHub</Text>
-            <Text style={styles.logoSub}>Find Your Perfect Home</Text>
-          </View>
-        </Pressable>
-
-        <View style={styles.headerRight}>
           <Pressable
-            onPress={() => goToPage("login")}
-            hitSlop={8}
-            style={({ hovered, pressed }) => [
-              styles.loginBtn,
-              hovered && styles.loginBtnHover,
-              pressed && { opacity: 0.8 },
-            ]}
+            style={styles.logo}
+            onPress={() => scrollToSection("home")}
           >
-            {({ hovered }) => (
-              <Text
-                style={[styles.loginBtnText, hovered && { color: "#FFFFFF" }]}
+            <View style={styles.logoIcon}>
+              <Text style={{ fontSize: 17 }}>🏠</Text>
+            </View>
+            <View>
+              <Text style={styles.logoTitle}>ToLetHub</Text>
+              <Text style={styles.logoSub}>Find Your Perfect Home</Text>
+            </View>
+          </Pressable>
+
+          {/* DESKTOP INLINE NAV */}
+          {isDesktop && (
+            <View style={styles.desktopNav}>
+              {[
+                { label: "Home", key: "home" },
+                { label: "Properties", key: "properties" },
+                { label: "About Us", key: "about" },
+                { label: "Contact", key: "contact" },
+              ].map((nav) => (
+                <Pressable
+                  key={nav.key}
+                  onPress={() => scrollToSection(nav.key)}
+                  style={({ hovered }) => [
+                    styles.desktopNavLink,
+                    hovered && { backgroundColor: "#1E293B" },
+                  ]}
+                >
+                  <Text style={styles.desktopNavText}>{nav.label}</Text>
+                </Pressable>
+              ))}
+            </View>
+          )}
+
+          <View style={styles.headerRight}>
+            <Pressable
+              onPress={() => goToPage("login")}
+              hitSlop={8}
+              style={({ hovered, pressed }) => [
+                styles.loginBtn,
+                hovered && styles.loginBtnHover,
+                pressed && { opacity: 0.8 },
+              ]}
+            >
+              {({ hovered }) => (
+                <Text
+                  style={[styles.loginBtnText, hovered && { color: "#FFFFFF" }]}
+                >
+                  Login
+                </Text>
+              )}
+            </Pressable>
+
+            <Pressable
+              onPress={() => goToPage("register")}
+              hitSlop={8}
+              style={({ hovered, pressed }) => [
+                styles.signupBtn,
+                hovered && styles.signupBtnHover,
+                pressed && { transform: [{ scale: 0.97 }] },
+              ]}
+            >
+              <Text style={styles.signupBtnText}>Sign Up</Text>
+            </Pressable>
+
+            {!isDesktop && (
+              <Pressable
+                onPress={() => setMenuOpen(!menuOpen)}
+                hitSlop={8}
+                style={({ hovered }) => [
+                  styles.menuToggle,
+                  hovered && { backgroundColor: "#1E293B" },
+                ]}
+                accessibilityLabel="Toggle navigation"
               >
-                Login
-              </Text>
+                <Text style={styles.menuToggleText}>
+                  {menuOpen ? "✕" : "☰"}
+                </Text>
+              </Pressable>
             )}
-          </Pressable>
-
-          <Pressable
-            onPress={() => goToPage("register")}
-            hitSlop={8}
-            style={({ hovered, pressed }) => [
-              styles.signupBtn,
-              hovered && styles.signupBtnHover,
-              pressed && { transform: [{ scale: 0.97 }] },
-            ]}
-          >
-            <Text style={styles.signupBtnText}>Sign Up</Text>
-          </Pressable>
-
-          <Pressable
-            onPress={() => setMenuOpen(!menuOpen)}
-            hitSlop={8}
-            style={({ hovered }) => [
-              styles.menuToggle,
-              hovered && { backgroundColor: "#1E293B" },
-            ]}
-            accessibilityLabel="Toggle navigation"
-          >
-            <Text style={styles.menuToggleText}>{menuOpen ? "✕" : "☰"}</Text>
-          </Pressable>
+          </View>
         </View>
       </View>
 
       {/* DROPDOWN MOBILE MENU */}
-      {menuOpen && (
+      {!isDesktop && menuOpen && (
         <View style={styles.mobileDrawer}>
           {[
             { label: "Home", key: "home" },
@@ -216,93 +267,127 @@ export default function LandingScreen({ onNavigate }) {
       <ScrollView ref={scrollViewRef} showsVerticalScrollIndicator={false}>
         {/* HERO SECTION */}
         <View style={styles.hero}>
-          <View style={styles.trustBadge}>
-            <Text style={styles.trustBadgeText}>
-              🛡️ Trusted platform for finding rental properties
-            </Text>
-          </View>
+          <View
+            style={[
+              contentContainer,
+              { paddingHorizontal: isMobile ? 16 : 24 },
+              isDesktop && styles.heroRowDesktop,
+            ]}
+          >
+            <View style={[isDesktop && { flex: 1.1, paddingRight: 32 }]}>
+              <View style={styles.trustBadge}>
+                <Text style={styles.trustBadgeText}>
+                  🛡️ Trusted platform for finding rental properties
+                </Text>
+              </View>
 
-          <Text style={styles.heroTitle}>
-            Find Your <Text style={styles.heroHighlight}>Perfect Home</Text>
-          </Text>
+              <Text
+                style={[
+                  styles.heroTitle,
+                  isDesktop && { fontSize: 42, lineHeight: 50 },
+                ]}
+              >
+                Find Your{" "}
+                <Text style={styles.heroHighlight}>Perfect Home</Text>
+              </Text>
 
-          <Text style={styles.heroDesc}>
-            Discover rental properties near you without searching
-            street-by-street. Find a home that matches your budget, location and
-            lifestyle.
-          </Text>
+              <Text
+                style={[
+                  styles.heroDesc,
+                  isDesktop && { fontSize: 15, lineHeight: 23 },
+                ]}
+              >
+                Discover rental properties near you without searching
+                street-by-street. Find a home that matches your budget, location
+                and lifestyle.
+              </Text>
 
-          {/* SEARCH BOX */}
-          <View style={styles.searchBox}>
-            <View style={styles.searchInputWrap}>
-              <Text style={{ fontSize: 15 }}>🔍</Text>
-              <TextInput
-                style={styles.searchInput}
-                value={search}
-                onChangeText={setSearch}
-                onSubmitEditing={() => scrollToSection("properties")}
-                placeholder="Search by locality, area or city..."
-                placeholderTextColor="#94A3B8"
-              />
+              {/* SEARCH BOX */}
+              <View style={styles.searchBox}>
+                <View style={styles.searchInputWrap}>
+                  <Text style={{ fontSize: 15 }}>🔍</Text>
+                  <TextInput
+                    style={styles.searchInput}
+                    value={search}
+                    onChangeText={setSearch}
+                    onSubmitEditing={() => scrollToSection("properties")}
+                    placeholder="Search by locality, area or city..."
+                    placeholderTextColor="#94A3B8"
+                  />
+                </View>
+
+                <Pressable
+                  onPress={() => scrollToSection("properties")}
+                  style={({ hovered, pressed }) => [
+                    styles.searchBtn,
+                    hovered && { backgroundColor: "#1D4ED8" },
+                    pressed && { transform: [{ scale: 0.97 }] },
+                  ]}
+                >
+                  <Text style={styles.searchBtnText}>Search</Text>
+                </Pressable>
+              </View>
+
+              {/* HERO BUTTONS */}
+              <View style={styles.heroButtons}>
+                <Pressable
+                  onPress={() => scrollToSection("properties")}
+                  style={({ hovered, pressed }) => [
+                    styles.primaryBtn,
+                    hovered && { backgroundColor: "#1D4ED8" },
+                    pressed && { transform: [{ scale: 0.98 }] },
+                  ]}
+                >
+                  <Text style={styles.primaryBtnText}>
+                    🏠 Explore Properties
+                  </Text>
+                </Pressable>
+
+                <Pressable
+                  onPress={() => scrollToSection("nearby")}
+                  style={({ hovered, pressed }) => [
+                    styles.secondaryBtn,
+                    hovered && {
+                      backgroundColor: "#1E293B",
+                      borderColor: "#60A5FA",
+                    },
+                    pressed && { transform: [{ scale: 0.98 }] },
+                  ]}
+                >
+                  <Text style={styles.secondaryBtnText}>📍 Find Nearby</Text>
+                </Pressable>
+              </View>
             </View>
 
-            <Pressable
-              onPress={() => scrollToSection("properties")}
-              style={({ hovered, pressed }) => [
-                styles.searchBtn,
-                hovered && { backgroundColor: "#1D4ED8" },
-                pressed && { transform: [{ scale: 0.97 }] },
+            {/* HERO IMAGE + RATING CARD */}
+            <View
+              style={[
+                styles.heroImageWrap,
+                isDesktop && { flex: 0.9, marginTop: 0 },
               ]}
             >
-              <Text style={styles.searchBtnText}>Search</Text>
-            </Pressable>
-          </View>
-
-          {/* HERO BUTTONS */}
-          <View style={styles.heroButtons}>
-            <Pressable
-              onPress={() => scrollToSection("properties")}
-              style={({ hovered, pressed }) => [
-                styles.primaryBtn,
-                hovered && { backgroundColor: "#1D4ED8" },
-                pressed && { transform: [{ scale: 0.98 }] },
-              ]}
-            >
-              <Text style={styles.primaryBtnText}>🏠 Explore Properties</Text>
-            </Pressable>
-
-            <Pressable
-              onPress={() => scrollToSection("nearby")}
-              style={({ hovered, pressed }) => [
-                styles.secondaryBtn,
-                hovered && {
-                  backgroundColor: "#1E293B",
-                  borderColor: "#60A5FA",
-                },
-                pressed && { transform: [{ scale: 0.98 }] },
-              ]}
-            >
-              <Text style={styles.secondaryBtnText}>📍 Find Nearby</Text>
-            </Pressable>
-          </View>
-
-          {/* HERO IMAGE + RATING CARD */}
-          <View style={styles.heroImageWrap}>
-            <Image
-              source={{
-                uri: "https://images.unsplash.com/photo-1560185008-b033106af5c3?w=1000",
-              }}
-              style={styles.heroImage}
-            />
-            <View style={styles.ratingCard}>
-              <Text style={styles.ratingTitle}>⭐ 4.8/5</Text>
-              <Text style={styles.ratingSub}>Trusted by renters</Text>
+              <Image
+                source={{
+                  uri: "https://images.unsplash.com/photo-1560185008-b033106af5c3?w=1000",
+                }}
+                style={[styles.heroImage, isDesktop && { height: 320 }]}
+              />
+              <View style={styles.ratingCard}>
+                <Text style={styles.ratingTitle}>⭐ 4.8/5</Text>
+                <Text style={styles.ratingSub}>Trusted by renters</Text>
+              </View>
             </View>
           </View>
         </View>
 
         {/* STATS */}
-        <View style={styles.stats}>
+        <View
+          style={[
+            contentContainer,
+            styles.stats,
+            { paddingHorizontal: isMobile ? 16 : 24 },
+          ]}
+        >
           {[
             { icon: "🏠", num: "1000+", label: "Properties" },
             { icon: "👥", num: "500+", label: "Property Owners" },
@@ -319,6 +404,7 @@ export default function LandingScreen({ onNavigate }) {
               }
               style={({ hovered }) => [
                 styles.statCard,
+                { width: statWidth },
                 hovered && styles.statCardHover,
               ]}
             >
@@ -330,7 +416,13 @@ export default function LandingScreen({ onNavigate }) {
         </View>
 
         {/* CATEGORIES */}
-        <View style={styles.section}>
+        <View
+          style={[
+            contentContainer,
+            styles.section,
+            { paddingHorizontal: isMobile ? 16 : 24 },
+          ]}
+        >
           <Text style={styles.smallTitle}>EXPLORE</Text>
           <Text style={styles.sectionTitle}>Find What You're Looking For</Text>
           <Text style={styles.sectionDesc}>
@@ -348,6 +440,7 @@ export default function LandingScreen({ onNavigate }) {
                   }
                   style={({ hovered, pressed }) => [
                     styles.categoryCard,
+                    { width: categoryWidth },
                     isSelected && styles.categoryCardSelected,
                     !isSelected && hovered && styles.categoryCardHover,
                     pressed && { transform: [{ scale: 0.98 }] },
@@ -378,190 +471,237 @@ export default function LandingScreen({ onNavigate }) {
 
         {/* FEATURED PROPERTIES */}
         <View
-          style={[styles.section, styles.lightSection]}
+          style={[styles.lightSection]}
           onLayout={(e) => {
             const y = e.nativeEvent.layout.y;
             setSectionOffsets((prev) => ({ ...prev, properties: y }));
           }}
         >
-          <View style={styles.sectionHeadingRow}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.smallTitle}>FEATURED</Text>
-              <Text style={styles.sectionTitle}>Featured Properties</Text>
-              <Text style={styles.filterInfo}>
-                {activeCategory === "All"
-                  ? "Explore our available rental properties."
-                  : `Showing ${activeCategory} properties.`}
-              </Text>
-            </View>
-
-            <Pressable
-              onPress={() => {
-                setActiveCategory("All");
-                setSearch("");
-              }}
-              style={({ hovered }) => [
-                styles.viewAllBtn,
-                hovered && {
-                  backgroundColor: "#2563EB",
-                  borderColor: "#2563EB",
-                },
-              ]}
-            >
-              {({ hovered }) => (
-                <Text
-                  style={[
-                    styles.viewAllText,
-                    hovered && { color: "#FFFFFF" },
-                  ]}
-                >
-                  View All →
+          <View
+            style={[
+              contentContainer,
+              { paddingHorizontal: isMobile ? 16 : 24 },
+            ]}
+          >
+            <View style={styles.sectionHeadingRow}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.smallTitle}>FEATURED</Text>
+                <Text style={styles.sectionTitle}>Featured Properties</Text>
+                <Text style={styles.filterInfo}>
+                  {activeCategory === "All"
+                    ? "Explore our available rental properties."
+                    : `Showing ${activeCategory} properties.`}
                 </Text>
-              )}
-            </Pressable>
-          </View>
+              </View>
 
-          {filteredProperties.length > 0 ? (
-            filteredProperties.map((property) => {
-              const isFav = favorites.includes(property.id);
-              return (
-                <View key={property.id} style={styles.propertyCard}>
-                  <View style={styles.propertyImageWrap}>
-                    <Image
-                      source={{ uri: property.image }}
-                      style={styles.propertyImage}
-                    />
-                    <View style={styles.propertyTag}>
-                      <Text style={styles.propertyTagText}>
-                        {property.type}
-                      </Text>
-                    </View>
-
-                    <Pressable
-                      onPress={() => toggleFavorite(property.id)}
-                      style={({ hovered }) => [
-                        styles.favoriteBtn,
-                        hovered && { transform: [{ scale: 1.08 }] },
-                      ]}
-                      accessibilityLabel="Add to favorites"
-                    >
-                      <Text style={{ fontSize: 16 }}>
-                        {isFav ? "❤️" : "♡"}
-                      </Text>
-                    </Pressable>
-                  </View>
-
-                  <View style={styles.propertyContent}>
-                    <Text style={styles.propertyTitle}>{property.title}</Text>
-                    <Text style={styles.locationText}>
-                      📍 {property.location}
-                    </Text>
-
-                    <View style={styles.propertyBottom}>
-                      <View style={styles.rentRow}>
-                        <Text style={styles.rentPrice}>{property.rent}</Text>
-                        <Text style={styles.rentPeriod}>/month</Text>
-                      </View>
-
-                      <Pressable
-                        onPress={() =>
-                          openAuthModal(
-                            property.title,
-                            `View full photos, amenities, and owner contact details for ${property.title} (${property.rent}/month).`
-                          )
-                        }
-                        style={({ hovered, pressed }) => [
-                          styles.detailsBtn,
-                          hovered && { backgroundColor: "#1D4ED8" },
-                          pressed && { transform: [{ scale: 0.97 }] },
-                        ]}
-                      >
-                        <Text style={styles.detailsBtnText}>View Details</Text>
-                      </Pressable>
-                    </View>
-                  </View>
-                </View>
-              );
-            })
-          ) : (
-            <View style={styles.noProperties}>
-              <Text style={styles.noPropertiesTitle}>No properties found</Text>
-              <Text style={styles.noPropertiesSub}>
-                Try another search or select a different category.
-              </Text>
               <Pressable
                 onPress={() => {
-                  setSearch("");
                   setActiveCategory("All");
+                  setSearch("");
                 }}
-                style={styles.primaryBtn}
+                style={({ hovered }) => [
+                  styles.viewAllBtn,
+                  hovered && {
+                    backgroundColor: "#2563EB",
+                    borderColor: "#2563EB",
+                  },
+                ]}
               >
-                <Text style={styles.primaryBtnText}>Clear Filters</Text>
+                {({ hovered }) => (
+                  <Text
+                    style={[
+                      styles.viewAllText,
+                      hovered && { color: "#FFFFFF" },
+                    ]}
+                  >
+                    View All →
+                  </Text>
+                )}
               </Pressable>
             </View>
-          )}
+
+            {filteredProperties.length > 0 ? (
+              <View
+                style={[
+                  styles.propertiesGrid,
+                  !isMobile && styles.propertiesGridMulti,
+                ]}
+              >
+                {filteredProperties.map((property) => {
+                  const isFav = favorites.includes(property.id);
+                  return (
+                    <View
+                      key={property.id}
+                      style={[
+                        styles.propertyCard,
+                        { width: propertyCardWidth },
+                      ]}
+                    >
+                      <View style={styles.propertyImageWrap}>
+                        <Image
+                          source={{ uri: property.image }}
+                          style={styles.propertyImage}
+                        />
+                        <View style={styles.propertyTag}>
+                          <Text style={styles.propertyTagText}>
+                            {property.type}
+                          </Text>
+                        </View>
+
+                        <Pressable
+                          onPress={() => toggleFavorite(property.id)}
+                          style={({ hovered }) => [
+                            styles.favoriteBtn,
+                            hovered && { transform: [{ scale: 1.08 }] },
+                          ]}
+                          accessibilityLabel="Add to favorites"
+                        >
+                          <Text style={{ fontSize: 16 }}>
+                            {isFav ? "❤️" : "♡"}
+                          </Text>
+                        </Pressable>
+                      </View>
+
+                      <View style={styles.propertyContent}>
+                        <Text style={styles.propertyTitle} numberOfLines={1}>
+                          {property.title}
+                        </Text>
+                        <Text style={styles.locationText}>
+                          📍 {property.location}
+                        </Text>
+
+                        <View style={styles.propertyBottom}>
+                          <View style={styles.rentRow}>
+                            <Text style={styles.rentPrice}>
+                              {property.rent}
+                            </Text>
+                            <Text style={styles.rentPeriod}>/month</Text>
+                          </View>
+
+                          <Pressable
+                            onPress={() =>
+                              openAuthModal(
+                                property.title,
+                                `View full photos, amenities, and owner contact details for ${property.title} (${property.rent}/month).`
+                              )
+                            }
+                            style={({ hovered, pressed }) => [
+                              styles.detailsBtn,
+                              hovered && { backgroundColor: "#1D4ED8" },
+                              pressed && { transform: [{ scale: 0.97 }] },
+                            ]}
+                          >
+                            <Text style={styles.detailsBtnText}>
+                              View Details
+                            </Text>
+                          </Pressable>
+                        </View>
+                      </View>
+                    </View>
+                  );
+                })}
+              </View>
+            ) : (
+              <View style={styles.noProperties}>
+                <Text style={styles.noPropertiesTitle}>
+                  No properties found
+                </Text>
+                <Text style={styles.noPropertiesSub}>
+                  Try another search or select a different category.
+                </Text>
+                <Pressable
+                  onPress={() => {
+                    setSearch("");
+                    setActiveCategory("All");
+                  }}
+                  style={styles.ctaBtn}
+                >
+                  <Text style={styles.primaryBtnText}>Clear Filters</Text>
+                </Pressable>
+              </View>
+            )}
+          </View>
         </View>
 
         {/* NEARBY */}
         <View
-          style={styles.nearby}
+          style={[
+            contentContainer,
+            { paddingHorizontal: isMobile ? 16 : 24 },
+          ]}
           onLayout={(e) => {
             const y = e.nativeEvent.layout.y;
             setSectionOffsets((prev) => ({ ...prev, nearby: y }));
           }}
         >
-          <Text style={styles.smallTitle}>NEARBY PROPERTIES</Text>
-          <Text style={styles.nearbyTitle}>
-            Find a Home <Text style={{ color: "#2563EB" }}>Near You</Text>
-          </Text>
-          <Text style={styles.nearbyDesc}>
-            Use your location to discover available rental properties around
-            you. Save time and find your next home faster.
-          </Text>
+          <View style={[styles.nearby, isDesktop && styles.nearbyDesktop]}>
+            <View style={[isDesktop && { flex: 1 }]}>
+              <Text style={styles.smallTitle}>NEARBY PROPERTIES</Text>
+              <Text style={styles.nearbyTitle}>
+                Find a Home <Text style={{ color: "#2563EB" }}>Near You</Text>
+              </Text>
+              <Text style={styles.nearbyDesc}>
+                Use your location to discover available rental properties around
+                you. Save time and find your next home faster.
+              </Text>
 
-          <Pressable
-            onPress={() =>
-              openAuthModal(
-                "Explore Nearby Properties",
-                "Login or sign up to unlock GPS locality discovery across Hyderabad."
-              )
-            }
-            style={({ hovered, pressed }) => [
-              styles.primaryBtn,
-              { alignSelf: "flex-start" },
-              hovered && { backgroundColor: "#1D4ED8" },
-              pressed && { transform: [{ scale: 0.98 }] },
-            ]}
-          >
-            <Text style={styles.primaryBtnText}>
-              📍 Explore Nearby Properties
-            </Text>
-          </Pressable>
+              <Pressable
+                onPress={() =>
+                  openAuthModal(
+                    "Explore Nearby Properties",
+                    "Login or sign up to unlock GPS locality discovery across Hyderabad."
+                  )
+                }
+                style={({ hovered, pressed }) => [
+                  styles.ctaBtn,
+                  { alignSelf: "flex-start" },
+                  hovered && { backgroundColor: "#1D4ED8" },
+                  pressed && { transform: [{ scale: 0.98 }] },
+                ]}
+              >
+                <Text style={styles.primaryBtnText}>
+                  📍 Explore Nearby Properties
+                </Text>
+              </Pressable>
+            </View>
 
-          <View style={styles.mapPlaceholder}>
-            <Text style={{ fontSize: 28 }}>📍</Text>
-            <Text style={styles.mapTitle}>Properties Near You</Text>
-            <Text style={styles.mapSub}>Map view coming soon</Text>
+            <View
+              style={[
+                styles.mapPlaceholder,
+                isDesktop && { flex: 0.8, marginTop: 0 },
+              ]}
+            >
+              <Text style={{ fontSize: 28 }}>📍</Text>
+              <Text style={styles.mapTitle}>Properties Near You</Text>
+              <Text style={styles.mapSub}>Map view coming soon</Text>
+            </View>
           </View>
         </View>
 
         {/* CTA */}
-        <View style={styles.cta}>
-          <Text style={styles.ctaTitle}>Have a Property to Rent?</Text>
-          <Text style={styles.ctaDesc}>
-            List your property on ToLetHub and reach potential tenants easily.
-          </Text>
+        <View
+          style={[
+            contentContainer,
+            { paddingHorizontal: isMobile ? 16 : 24 },
+          ]}
+        >
+          <View style={styles.cta}>
+            <Text style={styles.ctaTitle}>Have a Property to Rent?</Text>
+            <Text style={styles.ctaDesc}>
+              List your property on ToLetHub and reach potential tenants easily.
+            </Text>
 
-          <Pressable
-            onPress={() => goToPage("register")}
-            style={({ hovered, pressed }) => [
-              styles.primaryBtn,
-              hovered && { backgroundColor: "#1D4ED8" },
-              pressed && { transform: [{ scale: 0.98 }] },
-            ]}
-          >
-            <Text style={styles.primaryBtnText}>List Your Property →</Text>
-          </Pressable>
+            <Pressable
+              onPress={() => goToPage("register")}
+              style={({ hovered, pressed }) => [
+                styles.ctaBtn,
+                hovered && { backgroundColor: "#1D4ED8" },
+                pressed && { transform: [{ scale: 0.98 }] },
+              ]}
+            >
+              <Text style={styles.primaryBtnText}>List Your Property →</Text>
+            </Pressable>
+          </View>
         </View>
 
         {/* FOOTER */}
@@ -576,108 +716,123 @@ export default function LandingScreen({ onNavigate }) {
             }));
           }}
         >
-          <View style={styles.footerBrand}>
-            <View style={styles.logo}>
-              <View style={styles.logoIcon}>
-                <Text style={{ fontSize: 18 }}>🏠</Text>
+          <View
+            style={[
+              contentContainer,
+              { paddingHorizontal: isMobile ? 18 : 24 },
+            ]}
+          >
+            <View style={styles.footerBrand}>
+              <View style={styles.logo}>
+                <View style={styles.logoIcon}>
+                  <Text style={{ fontSize: 18 }}>🏠</Text>
+                </View>
+                <View>
+                  <Text style={styles.logoTitle}>ToLetHub</Text>
+                  <Text style={styles.logoSub}>Find Your Perfect Home</Text>
+                </View>
               </View>
-              <View>
-                <Text style={styles.logoTitle}>ToLetHub</Text>
-                <Text style={styles.logoSub}>Find Your Perfect Home</Text>
+
+              <Text style={styles.footerBrandDesc}>
+                Making it easier for bachelors and families to find rental
+                properties without the hassle of searching street-by-street.
+              </Text>
+            </View>
+
+            <View
+              style={[
+                styles.footerColumns,
+                !isMobile && styles.footerColumnsRow,
+              ]}
+            >
+              <View style={[styles.footerCol, !isMobile && { flex: 1 }]}>
+                <Text style={styles.footerColTitle}>For Tenants</Text>
+                {[
+                  {
+                    label: "Find Properties",
+                    action: () => scrollToSection("properties"),
+                  },
+                  {
+                    label: "Search Nearby",
+                    action: () => scrollToSection("nearby"),
+                  },
+                  {
+                    label: "Favorites",
+                    action: () =>
+                      openAuthModal(
+                        "Saved Favorites",
+                        "Login or create an account to sync your favorite properties."
+                      ),
+                  },
+                  {
+                    label: "My Profile",
+                    action: () =>
+                      openAuthModal(
+                        "Tenant Profile",
+                        "Login or sign up to access your personal ToLetHub profile."
+                      ),
+                  },
+                ].map((item) => (
+                  <Pressable
+                    key={item.label}
+                    onPress={item.action}
+                    style={({ hovered }) => [
+                      styles.footerLinkWrap,
+                      hovered && styles.footerLinkHover,
+                    ]}
+                  >
+                    {({ hovered }) => (
+                      <Text
+                        style={[
+                          styles.footerLink,
+                          hovered && { color: "#60A5FA" },
+                        ]}
+                      >
+                        {item.label}
+                      </Text>
+                    )}
+                  </Pressable>
+                ))}
               </View>
-            </View>
 
-            <Text style={styles.footerBrandDesc}>
-              Making it easier for bachelors and families to find rental
-              properties without the hassle of searching street-by-street.
-            </Text>
-          </View>
+              <View style={[styles.footerCol, !isMobile && { flex: 1 }]}>
+                <Text style={styles.footerColTitle}>For Owners</Text>
+                {[
+                  { label: "List Property", screen: "register" },
+                  { label: "My Listings", screen: "login" },
+                  { label: "Owner Dashboard", screen: "login" },
+                  { label: "Premium Listings", screen: "register" },
+                ].map((item) => (
+                  <Pressable
+                    key={item.label}
+                    onPress={() => goToPage(item.screen)}
+                    style={({ hovered }) => [
+                      styles.footerLinkWrap,
+                      hovered && styles.footerLinkHover,
+                    ]}
+                  >
+                    {({ hovered }) => (
+                      <Text
+                        style={[
+                          styles.footerLink,
+                          hovered && { color: "#60A5FA" },
+                        ]}
+                      >
+                        {item.label}
+                      </Text>
+                    )}
+                  </Pressable>
+                ))}
+              </View>
 
-          <View style={styles.footerColumns}>
-            <View style={styles.footerCol}>
-              <Text style={styles.footerColTitle}>For Tenants</Text>
-              {[
-                {
-                  label: "Find Properties",
-                  action: () => scrollToSection("properties"),
-                },
-                {
-                  label: "Search Nearby",
-                  action: () => scrollToSection("nearby"),
-                },
-                {
-                  label: "Favorites",
-                  action: () =>
-                    openAuthModal(
-                      "Saved Favorites",
-                      "Login or create an account to sync your favorite properties."
-                    ),
-                },
-                {
-                  label: "My Profile",
-                  action: () =>
-                    openAuthModal(
-                      "Tenant Profile",
-                      "Login or sign up to access your personal ToLetHub profile."
-                    ),
-                },
-              ].map((item) => (
-                <Pressable
-                  key={item.label}
-                  onPress={item.action}
-                  style={({ hovered }) => [
-                    styles.footerLinkWrap,
-                    hovered && styles.footerLinkHover,
-                  ]}
-                >
-                  {({ hovered }) => (
-                    <Text
-                      style={[
-                        styles.footerLink,
-                        hovered && { color: "#60A5FA" },
-                      ]}
-                    >
-                      {item.label}
-                    </Text>
-                  )}
-                </Pressable>
-              ))}
-            </View>
-
-            <View style={styles.footerCol}>
-              <Text style={styles.footerColTitle}>For Owners</Text>
-              {[
-                { label: "List Property", screen: "register" },
-                { label: "My Listings", screen: "login" },
-                { label: "Owner Dashboard", screen: "login" },
-                { label: "Premium Listings", screen: "register" },
-              ].map((item) => (
-                <Pressable
-                  key={item.label}
-                  onPress={() => goToPage(item.screen)}
-                  style={({ hovered }) => [
-                    styles.footerLinkWrap,
-                    hovered && styles.footerLinkHover,
-                  ]}
-                >
-                  {({ hovered }) => (
-                    <Text
-                      style={[
-                        styles.footerLink,
-                        hovered && { color: "#60A5FA" },
-                      ]}
-                    >
-                      {item.label}
-                    </Text>
-                  )}
-                </Pressable>
-              ))}
-            </View>
-
-            <View style={styles.footerCol}>
-              <Text style={styles.footerColTitle}>Support</Text>
-              {["Help & Support", "FAQs", "Contact Us", "Report Listing"].map(
-                (label) => (
+              <View style={[styles.footerCol, !isMobile && { flex: 1 }]}>
+                <Text style={styles.footerColTitle}>Support</Text>
+                {[
+                  "Help & Support",
+                  "FAQs",
+                  "Contact Us",
+                  "Report Listing",
+                ].map((label) => (
                   <Pressable
                     key={label}
                     onPress={() =>
@@ -702,37 +857,42 @@ export default function LandingScreen({ onNavigate }) {
                       </Text>
                     )}
                   </Pressable>
-                )
-              )}
+                ))}
+              </View>
             </View>
-          </View>
 
-          <View style={styles.footerBottom}>
-            <Text style={styles.copyright}>
-              © 2026 ToLetHub. All rights reserved.
-            </Text>
+            <View
+              style={[
+                styles.footerBottom,
+                !isMobile && styles.footerBottomRow,
+              ]}
+            >
+              <Text style={styles.copyright}>
+                © 2026 ToLetHub. All rights reserved.
+              </Text>
 
-            <View style={styles.legalLinks}>
-              <Pressable
-                onPress={() =>
-                  openAuthModal(
-                    "Privacy Policy",
-                    "ToLetHub protects your personal contact details and verifies users via OTP."
-                  )
-                }
-              >
-                <Text style={styles.legalLinkText}>Privacy Policy</Text>
-              </Pressable>
-              <Pressable
-                onPress={() =>
-                  openAuthModal(
-                    "Terms & Conditions",
-                    "Standard rental marketplace guidelines for Hyderabad tenants and owners."
-                  )
-                }
-              >
-                <Text style={styles.legalLinkText}>Terms & Conditions</Text>
-              </Pressable>
+              <View style={styles.legalLinks}>
+                <Pressable
+                  onPress={() =>
+                    openAuthModal(
+                      "Privacy Policy",
+                      "ToLetHub protects your personal contact details and verifies users via OTP."
+                    )
+                  }
+                >
+                  <Text style={styles.legalLinkText}>Privacy Policy</Text>
+                </Pressable>
+                <Pressable
+                  onPress={() =>
+                    openAuthModal(
+                      "Terms & Conditions",
+                      "Standard rental marketplace guidelines for Hyderabad tenants and owners."
+                    )
+                  }
+                >
+                  <Text style={styles.legalLinkText}>Terms & Conditions</Text>
+                </Pressable>
+              </View>
             </View>
           </View>
         </View>
@@ -802,14 +962,30 @@ const styles = StyleSheet.create({
   // HEADER
   header: {
     backgroundColor: "#0F172A",
-    paddingHorizontal: 14,
+    borderBottomWidth: 1,
+    borderBottomColor: "#1E293B",
+    zIndex: 20,
+  },
+  headerInner: {
     paddingVertical: 12,
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    borderBottomWidth: 1,
-    borderBottomColor: "#1E293B",
-    zIndex: 20,
+  },
+  desktopNav: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  desktopNavLink: {
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 8,
+  },
+  desktopNavText: {
+    color: "#E2E8F0",
+    fontSize: 13,
+    fontWeight: "700",
   },
   logo: {
     flexDirection: "row",
@@ -897,11 +1073,15 @@ const styles = StyleSheet.create({
   // HERO
   hero: {
     backgroundColor: "#0F172A",
-    paddingHorizontal: 16,
-    paddingTop: 20,
-    paddingBottom: 28,
+    paddingTop: 24,
+    paddingBottom: 32,
     borderBottomLeftRadius: 26,
     borderBottomRightRadius: 26,
+  },
+  heroRowDesktop: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingVertical: 18,
   },
   trustBadge: {
     alignSelf: "flex-start",
@@ -965,6 +1145,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     borderRadius: 11,
     alignItems: "center",
+    justifyContent: "center",
   },
   primaryBtnText: { color: "#FFFFFF", fontWeight: "800", fontSize: 12.5 },
   secondaryBtn: {
@@ -976,6 +1157,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "#334155",
     alignItems: "center",
+    justifyContent: "center",
   },
   secondaryBtnText: { color: "#F8FAFC", fontWeight: "800", fontSize: 12.5 },
   heroImageWrap: { marginTop: 20, position: "relative" },
@@ -998,11 +1180,9 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     flexWrap: "wrap",
     justifyContent: "space-between",
-    paddingHorizontal: 16,
     marginTop: 20,
   },
   statCard: {
-    width: "48.5%",
     backgroundColor: "#FFFFFF",
     borderRadius: 14,
     padding: 14,
@@ -1021,10 +1201,10 @@ const styles = StyleSheet.create({
   statLabel: { fontSize: 11.5, color: "#64748B", fontWeight: "600" },
 
   // SECTIONS & CATEGORIES
-  section: { paddingHorizontal: 16, marginTop: 22 },
+  section: { marginTop: 22 },
   lightSection: {
     backgroundColor: "#F1F5F9",
-    paddingVertical: 22,
+    paddingVertical: 26,
     marginTop: 22,
   },
   smallTitle: {
@@ -1047,7 +1227,6 @@ const styles = StyleSheet.create({
     marginTop: 14,
   },
   categoryCard: {
-    width: "48.5%",
     backgroundColor: "#FFFFFF",
     borderRadius: 15,
     padding: 14,
@@ -1085,7 +1264,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "flex-end",
-    marginBottom: 12,
+    marginBottom: 14,
   },
   filterInfo: { fontSize: 12, color: "#64748B", marginTop: 2 },
   viewAllBtn: {
@@ -1097,6 +1276,12 @@ const styles = StyleSheet.create({
     backgroundColor: "#FFFFFF",
   },
   viewAllText: { fontSize: 11.5, fontWeight: "800", color: "#2563EB" },
+  propertiesGrid: {},
+  propertiesGridMulti: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "space-between",
+  },
   propertyCard: {
     backgroundColor: "#FFFFFF",
     borderRadius: 16,
@@ -1167,13 +1352,18 @@ const styles = StyleSheet.create({
 
   // NEARBY
   nearby: {
-    marginHorizontal: 16,
     marginTop: 24,
     backgroundColor: "#EFF6FF",
     borderRadius: 20,
-    padding: 18,
+    padding: 20,
     borderWidth: 1,
     borderColor: "#DBEAFE",
+  },
+  nearbyDesktop: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 28,
+    padding: 28,
   },
   nearbyTitle: {
     fontSize: 20,
@@ -1192,7 +1382,7 @@ const styles = StyleSheet.create({
     marginTop: 16,
     backgroundColor: "#FFFFFF",
     borderRadius: 14,
-    padding: 20,
+    padding: 24,
     alignItems: "center",
     borderWidth: 1,
     borderColor: "#CBD5E1",
@@ -1207,33 +1397,40 @@ const styles = StyleSheet.create({
 
   // CTA
   cta: {
-    marginHorizontal: 16,
     marginTop: 22,
     backgroundColor: "#0F172A",
     borderRadius: 20,
-    padding: 22,
+    padding: 26,
     alignItems: "center",
   },
   ctaTitle: {
     color: "#FFFFFF",
-    fontSize: 20,
+    fontSize: 22,
     fontWeight: "900",
     textAlign: "center",
   },
   ctaDesc: {
     color: "#94A3B8",
-    fontSize: 12.5,
+    fontSize: 13,
     textAlign: "center",
     marginTop: 6,
     marginBottom: 16,
     lineHeight: 19,
+  },
+  ctaBtn: {
+    backgroundColor: "#2563EB",
+    paddingVertical: 14,
+    paddingHorizontal: 28,
+    borderRadius: 11,
+    alignItems: "center",
+    justifyContent: "center",
+    alignSelf: "center",
   },
 
   // FOOTER
   footer: {
     backgroundColor: "#0F172A",
     marginTop: 26,
-    paddingHorizontal: 18,
     paddingTop: 26,
     paddingBottom: 24,
     borderTopLeftRadius: 26,
@@ -1249,8 +1446,14 @@ const styles = StyleSheet.create({
     fontSize: 12,
     lineHeight: 18,
     marginTop: 10,
+    maxWidth: 460,
   },
   footerColumns: { marginTop: 16, gap: 16 },
+  footerColumnsRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    gap: 24,
+  },
   footerCol: { width: "100%" },
   footerColTitle: {
     color: "#FFFFFF",
@@ -1274,6 +1477,11 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: "#1E293B",
     gap: 10,
+  },
+  footerBottomRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
   },
   copyright: { color: "#64748B", fontSize: 11.5 },
   legalLinks: { flexDirection: "row", gap: 16 },
