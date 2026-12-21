@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from "react";
-import { View, ActivityIndicator } from "react-native";
+import React, { useEffect, useState } from "react";
+import { View, ActivityIndicator, StyleSheet } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { onAuthStateChanged, signOut } from "firebase/auth";
 import {
@@ -8,16 +8,13 @@ import {
   onSnapshot,
   query,
   orderBy,
-  doc,
-  getDoc,
-  updateDoc,
   serverTimestamp,
 } from "firebase/firestore";
 import { auth, db } from "./firebaseConfig";
 
 import LandingScreen from "./screens/LandingScreen";
-import RegisterScreen from "./screens/RegisterScreen";
 import LoginScreen from "./screens/LoginScreen";
+import RegisterScreen from "./screens/RegisterScreen";
 import HomeScreen from "./screens/HomeScreen";
 import PropertyDetailsScreen from "./screens/PropertyDetailsScreen";
 import PostPropertyScreen from "./screens/PostPropertyScreen";
@@ -27,11 +24,17 @@ const starterProperties = [
   {
     id: "starter-1",
     title: "Modern 2 BHK Apartment",
+    city: "Hyderabad",
     location: "Dilsukhnagar, Hyderabad",
     price: 12000,
     priceLabel: "₹12,000",
+    maintenance: "Included",
     deposit: "2 Months Rent",
+    listedBy: "Owner",
     type: "Family",
+    furnishing: "Semi-Furnished",
+    parking: "Bike & Car",
+    availableFrom: "Immediately",
     bedrooms: "2 Beds",
     bathrooms: "2 Baths",
     area: "1,150 sq.ft",
@@ -42,32 +45,44 @@ const starterProperties = [
   },
   {
     id: "starter-2",
-    title: "Fully Furnished Room",
-    location: "LB Nagar, Hyderabad",
-    price: 6500,
-    priceLabel: "₹6,500",
-    deposit: "1 Month Rent",
+    title: "Fully Furnished Studio Room",
+    city: "Bengaluru",
+    location: "Koramangala, Bengaluru",
+    price: 14500,
+    priceLabel: "₹14,500",
+    maintenance: "₹1,000/mo",
+    deposit: "3 Months Rent",
+    listedBy: "Owner",
     type: "Bachelor",
+    furnishing: "Fully Furnished",
+    parking: "Bike Only",
+    availableFrom: "Immediately",
     bedrooms: "1 Bed",
     bathrooms: "1 Bath",
-    area: "450 sq.ft",
-    ownerName: "Karthik Sharma",
+    area: "480 sq.ft",
+    ownerName: "Karthik Nair",
     ownerPhone: "+91 98490 44556",
     featured: true,
     image: "https://images.unsplash.com/photo-1616486338812-3dadae4b4ace?w=800",
   },
   {
     id: "starter-3",
-    title: "Spacious 3 BHK House",
-    location: "Jubilee Hills, Hyderabad",
+    title: "Spacious 3 BHK Hill View House",
+    city: "Shillong",
+    location: "Laitumkhrah, Shillong",
     price: 18000,
     priceLabel: "₹18,000",
+    maintenance: "Included",
     deposit: "2 Months Rent",
+    listedBy: "Owner",
     type: "Family",
+    furnishing: "Semi-Furnished",
+    parking: "Bike & Car",
+    availableFrom: "Immediately",
     bedrooms: "3 Beds",
     bathrooms: "3 Baths",
     area: "1,850 sq.ft",
-    ownerName: "Venkat Reddy",
+    ownerName: "David Lyngdoh",
     ownerPhone: "+91 97001 77889",
     featured: true,
     image: "https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?w=800",
@@ -75,228 +90,356 @@ const starterProperties = [
   {
     id: "starter-4",
     title: "Executive Mens & Womens PG",
-    location: "Madhapur, Hyderabad",
+    city: "Pune",
+    location: "Hinjewadi, Pune",
     price: 7500,
     priceLabel: "₹7,500",
+    maintenance: "Included",
     deposit: "₹3,000",
+    listedBy: "Owner",
     type: "PG",
+    furnishing: "Fully Furnished",
+    parking: "Bike Only",
+    availableFrom: "Immediately",
     bedrooms: "2 Sharing",
     bathrooms: "Attached",
     area: "WiFi + Food",
-    ownerName: "Anitha Devi",
+    ownerName: "Anitha Kulkarni",
     ownerPhone: "+91 99890 33221",
     featured: false,
     image: "https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?w=800",
   },
+  {
+    id: "starter-5",
+    title: "Compact 1 BHK Near Metro",
+    city: "Mumbai",
+    location: "Andheri West, Mumbai",
+    price: 22000,
+    priceLabel: "₹22,000",
+    maintenance: "₹1,500/mo",
+    deposit: "3 Months Rent",
+    listedBy: "Owner",
+    type: "Apartments",
+    furnishing: "Semi-Furnished",
+    parking: "Bike Only",
+    availableFrom: "1st Next Month",
+    bedrooms: "1 Bed",
+    bathrooms: "1 Bath",
+    area: "560 sq.ft",
+    ownerName: "Rohan Deshmukh",
+    ownerPhone: "+91 98201 55667",
+    featured: true,
+    image: "https://images.unsplash.com/photo-1502672260266-1c1ef2d93688?w=800",
+  },
+  {
+    id: "starter-6",
+    title: "Sunlit 2 BHK Builder Floor",
+    city: "Delhi NCR",
+    location: "Saket, Delhi NCR",
+    price: 16500,
+    priceLabel: "₹16,500",
+    maintenance: "Included",
+    deposit: "2 Months Rent",
+    listedBy: "Owner",
+    type: "Family",
+    furnishing: "Semi-Furnished",
+    parking: "Car Only",
+    availableFrom: "Immediately",
+    bedrooms: "2 Beds",
+    bathrooms: "2 Baths",
+    area: "1,050 sq.ft",
+    ownerName: "Amit Verma",
+    ownerPhone: "+91 98110 99887",
+    featured: false,
+    image: "https://images.unsplash.com/photo-1560448204-e02f11c3d0e2?w=800",
+  },
+  {
+    id: "starter-7",
+    title: "Peaceful 2 BHK Independent Home",
+    city: "Chennai",
+    location: "Adyar, Chennai",
+    price: 15000,
+    priceLabel: "₹15,000",
+    maintenance: "Included",
+    deposit: "3 Months Rent",
+    listedBy: "Owner",
+    type: "Independent",
+    furnishing: "Unfurnished",
+    parking: "Bike & Car",
+    availableFrom: "Immediately",
+    bedrooms: "2 Beds",
+    bathrooms: "2 Baths",
+    area: "1,200 sq.ft",
+    ownerName: "Priya Subramanian",
+    ownerPhone: "+91 94440 22334",
+    featured: false,
+    image: "https://images.unsplash.com/photo-1512917774080-9991f1c4c750?w=800",
+  },
+  {
+    id: "starter-8",
+    title: "Modern 2 BHK IT Hub Flat",
+    city: "Kolkata",
+    location: "Salt Lake, Kolkata",
+    price: 11000,
+    priceLabel: "₹11,000",
+    maintenance: "₹800/mo",
+    deposit: "2 Months Rent",
+    listedBy: "Owner",
+    type: "Apartments",
+    furnishing: "Semi-Furnished",
+    parking: "Bike & Car",
+    availableFrom: "Immediately",
+    bedrooms: "2 Beds",
+    bathrooms: "2 Baths",
+    area: "980 sq.ft",
+    ownerName: "Sourav Chatterjee",
+    ownerPhone: "+91 98300 66778",
+    featured: false,
+    image: "https://images.unsplash.com/photo-1600585154340-be6161a56a0c?w=800",
+  },
+  {
+    id: "starter-9",
+    title: "Cozy 1 BHK Student & Tech Stay",
+    city: "Guwahati",
+    location: "Beltola, Guwahati",
+    price: 8500,
+    priceLabel: "₹8,500",
+    maintenance: "Included",
+    deposit: "1 Month Rent",
+    listedBy: "Owner",
+    type: "Bachelor",
+    furnishing: "Semi-Furnished",
+    parking: "Bike Only",
+    availableFrom: "Immediately",
+    bedrooms: "1 Bed",
+    bathrooms: "1 Bath",
+    area: "520 sq.ft",
+    ownerName: "Bikash Das",
+    ownerPhone: "+91 94350 44332",
+    featured: false,
+    image: "https://images.unsplash.com/photo-1493809842364-78817add7ffb?w=800",
+  },
+  {
+    id: "starter-10",
+    title: "Airy 2 BHK Pink City Apartment",
+    city: "Jaipur",
+    location: "Malviya Nagar, Jaipur",
+    price: 10500,
+    priceLabel: "₹10,500",
+    maintenance: "Included",
+    deposit: "1 Month Rent",
+    listedBy: "Owner",
+    type: "Family",
+    furnishing: "Fully Furnished",
+    parking: "Bike & Car",
+    availableFrom: "Immediately",
+    bedrooms: "2 Beds",
+    bathrooms: "2 Baths",
+    area: "1,100 sq.ft",
+    ownerName: "Rajesh Sharma",
+    ownerPhone: "+91 98290 11229",
+    featured: false,
+    image: "https://images.unsplash.com/photo-1600566753190-17f0baa2a6c3?w=800",
+  },
 ];
 
 export default function App() {
-  const [currentScreen, setCurrentScreen] = useState("landing");
+  const [screen, setScreen] = useState("landing");
   const [user, setUser] = useState(null);
   const [authLoading, setAuthLoading] = useState(true);
   const [properties, setProperties] = useState(starterProperties);
   const [favorites, setFavorites] = useState([]);
   const [selectedProperty, setSelectedProperty] = useState(null);
 
-  // 1. Listen for Firebase Auth session persistence safely
+  // Listen to Firebase Auth state
   useEffect(() => {
-    const unsubscribeAuth = onAuthStateChanged(auth, async (firebaseUser) => {
+    const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
       if (firebaseUser) {
-        const fallbackUser = {
+        setUser({
           uid: firebaseUser.uid,
           name:
             firebaseUser.displayName ||
             (firebaseUser.email ? firebaseUser.email.split("@")[0] : "Explorer"),
           email: firebaseUser.email || "",
-          phone: "",
-          role: "Tenant",
-        };
-
-        // Set user & route to Home immediately so Firestore rules never block login
-        setUser((prev) => prev || fallbackUser);
-        setCurrentScreen("home");
-
-        try {
-          const userSnap = await getDoc(doc(db, "users", firebaseUser.uid));
-          if (userSnap.exists()) {
-            setUser({ ...fallbackUser, ...userSnap.data() });
-          }
-        } catch (err) {
-          console.log("Firestore profile read skipped:", err.message);
-        }
+          phone: firebaseUser.phoneNumber || "",
+        });
+        setScreen((prev) =>
+          prev === "landing" || prev === "login" || prev === "register"
+            ? "home"
+            : prev
+        );
       } else {
         setUser(null);
       }
       setAuthLoading(false);
     });
 
-    return () => unsubscribeAuth();
+    return () => unsubscribe();
   }, []);
 
-  // 2. Real-time listener for Cloud Firestore properties
+  // Listen to Firestore properties in real time
   useEffect(() => {
-    const q = query(collection(db, "properties"), orderBy("createdAt", "desc"));
-    const unsubscribeProps = onSnapshot(
-      q,
-      (snapshot) => {
-        const cloudListings = snapshot.docs.map((docItem) => ({
-          id: docItem.id,
-          ...docItem.data(),
-        }));
-        setProperties([...cloudListings, ...starterProperties]);
-      },
-      (error) => {
-        console.log("Firestore properties listener:", error.message);
-      }
-    );
-
-    return () => unsubscribeProps();
+    try {
+      const q = query(
+        collection(db, "properties"),
+        orderBy("createdAt", "desc")
+      );
+      const unsubscribe = onSnapshot(
+        q,
+        (snapshot) => {
+          const cloudListings = snapshot.docs.map((doc) => ({
+            id: doc.id,
+            ...doc.data(),
+          }));
+          setProperties([...cloudListings, ...starterProperties]);
+        },
+        () => {
+          setProperties(starterProperties);
+        }
+      );
+      return () => unsubscribe();
+    } catch (_) {
+      setProperties(starterProperties);
+    }
   }, []);
 
-  const handleAuthSuccess = (userData) => {
-    setUser(userData);
-    setCurrentScreen("home");
+  const handleToggleFavorite = (propertyId) => {
+    setFavorites((prev) =>
+      prev.includes(propertyId)
+        ? prev.filter((id) => id !== propertyId)
+        : [...prev, propertyId]
+    );
+  };
+
+  const handleAddProperty = async (newProperty) => {
+    const propertyPayload = {
+      ...newProperty,
+      ownerId: user?.uid || "guest",
+      createdAt: serverTimestamp(),
+    };
+
+    try {
+      await addDoc(collection(db, "properties"), propertyPayload);
+    } catch (_) {
+      // Fallback to local state if Firestore write is unavailable
+      setProperties((prev) => [newProperty, ...prev]);
+    }
+    setScreen("home");
   };
 
   const handleLogout = async () => {
     try {
       await signOut(auth);
-    } catch (err) {
-      console.log("Sign out error:", err.message);
-    }
+    } catch (_) {}
     setUser(null);
+    setFavorites([]);
     setSelectedProperty(null);
-    setCurrentScreen("landing");
+    setScreen("landing");
   };
-
-  const handleToggleFavorite = (id) => {
-    setFavorites((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
-    );
-  };
-
-  const handleSelectProperty = (property) => {
-    setSelectedProperty(property);
-    setCurrentScreen("details");
-  };
-
-  const handleAddProperty = async (newProperty) => {
-    try {
-      const { id, ...propertyPayload } = newProperty;
-      await addDoc(collection(db, "properties"), {
-        ...propertyPayload,
-        ownerId: user?.uid || "anonymous",
-        createdAt: serverTimestamp(),
-      });
-    } catch (err) {
-      console.log("Error saving property to Firestore:", err.message);
-      setProperties((prev) => [newProperty, ...prev]);
-    }
-    setCurrentScreen("home");
-  };
-
-  const handleSwitchRole = async (newRole) => {
-    setUser((prev) => (prev ? { ...prev, role: newRole } : prev));
-    if (user?.uid) {
-      try {
-        await updateDoc(doc(db, "users", user.uid), { role: newRole });
-      } catch (err) {
-        console.log("Error updating role in Firestore:", err.message);
-      }
-    }
-  };
-
-  const myListingsCount = properties.filter(
-    (p) => user?.uid && p.ownerId === user.uid
-  ).length;
 
   if (authLoading) {
     return (
       <SafeAreaProvider>
-        <View
-          style={{
-            flex: 1,
-            justifyContent: "center",
-            alignItems: "center",
-            backgroundColor: "#0B1120",
-          }}
-        >
-          <ActivityIndicator size="large" color="#3B82F6" />
+        <View style={styles.loadingWrap}>
+          <ActivityIndicator size="large" color="#2563EB" />
         </View>
       </SafeAreaProvider>
     );
   }
 
-  const renderScreen = () => {
-    if (user) {
-      if (currentScreen === "details" && selectedProperty) {
-        return (
-          <PropertyDetailsScreen
-            property={selectedProperty}
-            onBack={() => setCurrentScreen("home")}
-            isSaved={favorites.includes(selectedProperty.id)}
-            onToggleSave={handleToggleFavorite}
-          />
-        );
-      }
+  return (
+    <SafeAreaProvider>
+      {screen === "landing" && (
+        <LandingScreen
+          onNavigate={(target) => {
+            if (target === "login") setScreen("login");
+            else if (target === "register") setScreen("register");
+            else if (target === "home") setScreen("home");
+          }}
+        />
+      )}
 
-      if (currentScreen === "post") {
-        return (
-          <PostPropertyScreen
-            user={user}
-            onBack={() => setCurrentScreen("home")}
-            onAddProperty={handleAddProperty}
-          />
-        );
-      }
+      {screen === "login" && (
+        <LoginScreen
+          onBack={() => setScreen("landing")}
+          onGoToRegister={() => setScreen("register")}
+          onLoginSuccess={(loggedInUser) => {
+            setUser(loggedInUser);
+            setScreen("home");
+          }}
+        />
+      )}
 
-      if (currentScreen === "profile") {
-        return (
-          <ProfileScreen
-            user={user}
-            onBack={() => setCurrentScreen("home")}
-            onSwitchRole={handleSwitchRole}
-            onOpenPostProperty={() => setCurrentScreen("post")}
-            onLogout={handleLogout}
-            savedCount={favorites.length}
-            myListingsCount={myListingsCount}
-          />
-        );
-      }
+      {screen === "register" && (
+        <RegisterScreen
+          onBack={() => setScreen("landing")}
+          onGoToLogin={() => setScreen("login")}
+          onRegisterSuccess={(newUser) => {
+            setUser(newUser);
+            setScreen("home");
+          }}
+        />
+      )}
 
-      return (
+      {screen === "home" && (
         <HomeScreen
           user={user}
           properties={properties}
           favorites={favorites}
           onToggleFavorite={handleToggleFavorite}
-          onSelectProperty={handleSelectProperty}
-          onOpenPostProperty={() => setCurrentScreen("post")}
-          onOpenProfile={() => setCurrentScreen("profile")}
+          onSelectProperty={(item) => {
+            setSelectedProperty(item);
+            setScreen("details");
+          }}
+          onOpenPostProperty={() => setScreen("post")}
+          onOpenProfile={() => setScreen("profile")}
         />
-      );
-    }
+      )}
 
-    if (currentScreen === "register") {
-      return (
-        <RegisterScreen
-          onNavigate={setCurrentScreen}
-          onAuthSuccess={handleAuthSuccess}
+      {screen === "details" && (
+        <PropertyDetailsScreen
+          property={selectedProperty}
+          onBack={() => setScreen("home")}
+          isSaved={
+            selectedProperty ? favorites.includes(selectedProperty.id) : false
+          }
+          onToggleSave={handleToggleFavorite}
         />
-      );
-    }
+      )}
 
-    if (currentScreen === "login") {
-      return (
-        <LoginScreen
-          onNavigate={setCurrentScreen}
-          onAuthSuccess={handleAuthSuccess}
+      {screen === "post" && (
+        <PostPropertyScreen
+          user={user}
+          onBack={() => setScreen("home")}
+          onAddProperty={handleAddProperty}
         />
-      );
-    }
+      )}
 
-    return <LandingScreen onNavigate={setCurrentScreen} />;
-  };
-
-  return <SafeAreaProvider>{renderScreen()}</SafeAreaProvider>;
+      {screen === "profile" && (
+        <ProfileScreen
+          user={user}
+          savedCount={favorites.length}
+          myListingsCount={
+            properties.filter(
+              (p) =>
+                (user?.uid && p.ownerId === user.uid) ||
+                (user?.name && p.ownerName === user.name)
+            ).length
+          }
+          onBack={() => setScreen("home")}
+          onOpenPostProperty={() => setScreen("post")}
+          onLogout={handleLogout}
+        />
+      )}
+    </SafeAreaProvider>
+  );
 }
+
+const styles = StyleSheet.create({
+  loadingWrap: {
+    flex: 1,
+    backgroundColor: "#0F172A",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+});

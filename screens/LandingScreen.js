@@ -28,27 +28,33 @@ const properties = [
     image:
       "https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?w=800",
     title: "Modern 2 BHK Apartment",
-    location: "Hyderabad, Dilsukhnagar",
+    city: "Hyderabad",
+    location: "Dilsukhnagar, Hyderabad",
     rent: "₹12,000",
     type: "Family",
+    furnishing: "Semi-Furnished",
   },
   {
     id: "2",
     image:
       "https://images.unsplash.com/photo-1502672023488-70e25813eb80?w=800",
-    title: "Fully Furnished Room",
-    location: "Hyderabad, LB Nagar",
-    rent: "₹6,500",
+    title: "Fully Furnished Studio Room",
+    city: "Bengaluru",
+    location: "Koramangala, Bengaluru",
+    rent: "₹11,500",
     type: "Bachelor",
+    furnishing: "Fully Furnished",
   },
   {
     id: "3",
     image:
       "https://images.unsplash.com/photo-1600607687920-4e2a09cf159d?w=800",
     title: "Spacious 3 BHK House",
-    location: "Hyderabad, Jubilee Hills",
+    city: "Shillong",
+    location: "Laitumkhrah, Shillong",
     rent: "₹18,000",
     type: "Family",
+    furnishing: "Semi-Furnished",
   },
 ];
 
@@ -297,9 +303,9 @@ export default function LandingScreen({ onNavigate }) {
                   isDesktop && { fontSize: 15, lineHeight: 23 },
                 ]}
               >
-                Discover rental properties near you without searching
-                street-by-street. Find a home that matches your budget, location
-                and lifestyle.
+                Discover rental properties across India without searching
+                street-by-street. Find a home that matches your budget,
+                location, and lifestyle.
               </Text>
 
               {/* SEARCH BOX */}
@@ -311,7 +317,7 @@ export default function LandingScreen({ onNavigate }) {
                     value={search}
                     onChangeText={setSearch}
                     onSubmitEditing={() => scrollToSection("properties")}
-                    placeholder="Search by locality, area or city..."
+                    placeholder="Search by city, locality, or area..."
                     placeholderTextColor="#94A3B8"
                   />
                 </View>
@@ -374,7 +380,7 @@ export default function LandingScreen({ onNavigate }) {
               />
               <View style={styles.ratingCard}>
                 <Text style={styles.ratingTitle}>⭐ 4.8/5</Text>
-                <Text style={styles.ratingSub}>Trusted by renters</Text>
+                <Text style={styles.ratingSub}>Trusted platform</Text>
               </View>
             </View>
           </View>
@@ -391,15 +397,15 @@ export default function LandingScreen({ onNavigate }) {
           {[
             { icon: "🏠", num: "1000+", label: "Properties" },
             { icon: "👥", num: "500+", label: "Property Owners" },
-            { icon: "📍", num: "50+", label: "Areas Covered" },
-            { icon: "🔒", num: "100%", label: "Secure Platform" },
+            { icon: "🇮🇳", num: "50+", label: "Areas Covered" },
+            { icon: "🔒", num: "OTP", label: "Secure Platform" },
           ].map((stat) => (
             <Pressable
               key={stat.label}
               onPress={() =>
                 openAuthModal(
                   `${stat.num} ${stat.label}`,
-                  "Login or sign up to explore verified listings and owner contacts on ToLetHub."
+                  "Login or sign up to explore verified listings across India on ToLetHub."
                 )
               }
               style={({ hovered }) => [
@@ -489,7 +495,7 @@ export default function LandingScreen({ onNavigate }) {
                 <Text style={styles.sectionTitle}>Featured Properties</Text>
                 <Text style={styles.filterInfo}>
                   {activeCategory === "All"
-                    ? "Explore our available rental properties."
+                    ? "Explore available rental properties across India."
                     : `Showing ${activeCategory} properties.`}
                 </Text>
               </View>
@@ -570,6 +576,12 @@ export default function LandingScreen({ onNavigate }) {
                           📍 {property.location}
                         </Text>
 
+                        <View style={styles.metaRow}>
+                          <Text style={styles.metaPill}>
+                            🪑 {property.furnishing}
+                          </Text>
+                        </View>
+
                         <View style={styles.propertyBottom}>
                           <View style={styles.rentRow}>
                             <Text style={styles.rentPrice}>
@@ -582,7 +594,7 @@ export default function LandingScreen({ onNavigate }) {
                             onPress={() =>
                               openAuthModal(
                                 property.title,
-                                `View full photos, amenities, and owner contact details for ${property.title} (${property.rent}/month).`
+                                `Login or sign up to view full photos, amenities, and contact details for ${property.title} (${property.rent}/month).`
                               )
                             }
                             style={({ hovered, pressed }) => [
@@ -636,20 +648,21 @@ export default function LandingScreen({ onNavigate }) {
         >
           <View style={[styles.nearby, isDesktop && styles.nearbyDesktop]}>
             <View style={[isDesktop && { flex: 1 }]}>
-              <Text style={styles.smallTitle}>NEARBY PROPERTIES</Text>
+              <Text style={styles.smallTitle}>PAN-INDIA DISCOVERY</Text>
               <Text style={styles.nearbyTitle}>
                 Find a Home <Text style={{ color: "#2563EB" }}>Near You</Text>
               </Text>
               <Text style={styles.nearbyDesc}>
-                Use your location to discover available rental properties around
-                you. Save time and find your next home faster.
+                Explore rentals in Hyderabad, Bengaluru, Mumbai, Delhi NCR,
+                Pune, Chennai, Kolkata, Jaipur, Kochi, Guwahati, Shillong, and
+                more.
               </Text>
 
               <Pressable
                 onPress={() =>
                   openAuthModal(
-                    "Explore Nearby Properties",
-                    "Login or sign up to unlock GPS locality discovery across Hyderabad."
+                    "Explore Pan-India Rentals",
+                    "Login or sign up to unlock city-wise and locality discovery across India."
                   )
                 }
                 style={({ hovered, pressed }) => [
@@ -672,8 +685,10 @@ export default function LandingScreen({ onNavigate }) {
               ]}
             >
               <Text style={{ fontSize: 28 }}>📍</Text>
-              <Text style={styles.mapTitle}>Properties Near You</Text>
-              <Text style={styles.mapSub}>Map view coming soon</Text>
+              <Text style={styles.mapTitle}>Properties Across India</Text>
+              <Text style={styles.mapSub}>
+                Interactive map view coming soon
+              </Text>
             </View>
           </View>
         </View>
@@ -688,7 +703,8 @@ export default function LandingScreen({ onNavigate }) {
           <View style={styles.cta}>
             <Text style={styles.ctaTitle}>Have a Property to Rent?</Text>
             <Text style={styles.ctaDesc}>
-              List your property on ToLetHub and reach potential tenants easily.
+              List your property on ToLetHub and reach potential tenants across
+              India easily.
             </Text>
 
             <Pressable
@@ -734,8 +750,9 @@ export default function LandingScreen({ onNavigate }) {
               </View>
 
               <Text style={styles.footerBrandDesc}>
-                Making it easier for bachelors and families to find rental
-                properties without the hassle of searching street-by-street.
+                Making it easier for bachelors, students, and families across
+                India to find rental properties without the hassle of searching
+                street-by-street.
               </Text>
             </View>
 
@@ -798,7 +815,7 @@ export default function LandingScreen({ onNavigate }) {
               <View style={[styles.footerCol, !isMobile && { flex: 1 }]}>
                 <Text style={styles.footerColTitle}>For Owners</Text>
                 {[
-                  { label: "List Property", screen: "register" },
+                  { label: "List Property Free", screen: "register" },
                   { label: "My Listings", screen: "login" },
                   { label: "Owner Dashboard", screen: "login" },
                   { label: "Premium Listings", screen: "register" },
@@ -886,7 +903,7 @@ export default function LandingScreen({ onNavigate }) {
                   onPress={() =>
                     openAuthModal(
                       "Terms & Conditions",
-                      "Standard rental marketplace guidelines for Hyderabad tenants and owners."
+                      "Standard rental marketplace guidelines for tenants and owners across India."
                     )
                   }
                 >
@@ -1316,11 +1333,26 @@ const styles = StyleSheet.create({
   propertyContent: { padding: 15 },
   propertyTitle: { fontSize: 16, fontWeight: "900", color: "#0F172A" },
   locationText: { fontSize: 12, color: "#64748B", marginTop: 4 },
+  metaRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 6,
+    marginTop: 8,
+  },
+  metaPill: {
+    fontSize: 10.5,
+    fontWeight: "700",
+    color: "#334155",
+    backgroundColor: "#F1F5F9",
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+  },
   propertyBottom: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    marginTop: 14,
+    marginTop: 12,
     paddingTop: 12,
     borderTopWidth: 1,
     borderTopColor: "#F1F5F9",

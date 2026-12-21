@@ -9,6 +9,7 @@ import {
   TextInput,
   Alert,
   StatusBar,
+  Linking,
   useWindowDimensions,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -37,6 +38,9 @@ export default function PropertyDetailsScreen({
 
   if (!property) return null;
 
+  const rawPhone = (property.ownerPhone || "+91 98480 12345").replace(/[^0-9]/g, "");
+  const whatsappNumber = rawPhone.length === 10 ? `91${rawPhone}` : rawPhone;
+
   const amenities = property.amenities || [
     "24/7 Water Supply",
     "Power Backup",
@@ -45,6 +49,32 @@ export default function PropertyDetailsScreen({
     "Near Metro / Bus Stop",
     "Wi-Fi Ready",
   ];
+
+  const handleCallOwner = async () => {
+    const telUrl = `tel:+${whatsappNumber}`;
+    try {
+      const supported = await Linking.canOpenURL(telUrl);
+      if (supported) {
+        await Linking.openURL(telUrl);
+      } else {
+        Alert.alert("Owner Contact", `Phone: ${property.ownerPhone || "+91 98480 12345"}`);
+      }
+    } catch (_) {
+      Alert.alert("Owner Contact", `Phone: ${property.ownerPhone || "+91 98480 12345"}`);
+    }
+  };
+
+  const handleWhatsAppOwner = async () => {
+    const text = encodeURIComponent(
+      `Hi ${property.ownerName || "Owner"}, I saw your listing "${property.title}" (${property.priceLabel}/month) in ${property.location} on ToLetHub. Is it available?`
+    );
+    const waUrl = `https://wa.me/${whatsappNumber}?text=${text}`;
+    try {
+      await Linking.openURL(waUrl);
+    } catch (_) {
+      Alert.alert("WhatsApp Unavailable", `Message manually on: +${whatsappNumber}`);
+    }
+  };
 
   const handleSendEnquiry = () => {
     if (!enquiryMessage.trim()) {
@@ -57,6 +87,8 @@ export default function PropertyDetailsScreen({
       `Your message has been sent to ${property.ownerName || "the property owner"}. They will contact you shortly.`
     );
   };
+
+  const isDirectOwner = (property.listedBy || "Owner") === "Owner";
 
   return (
     <SafeAreaView style={styles.container}>
@@ -89,7 +121,7 @@ export default function PropertyDetailsScreen({
             isDesktop && { paddingHorizontal: 24, paddingTop: 22 },
           ]}
         >
-          {/* LEFT COLUMN: IMAGE + DETAILS + DESCRIPTION + AMENITIES */}
+          {/* LEFT COLUMN */}
           <View style={[isDesktop && styles.leftColumn]}>
             {/* MAIN PROPERTY IMAGE */}
             <View
@@ -109,8 +141,17 @@ export default function PropertyDetailsScreen({
               <View style={styles.typePill}>
                 <Text style={styles.typePillText}>{property.type}</Text>
               </View>
-              <View style={styles.verifiedPill}>
-                <Text style={styles.verifiedPillText}>✓ Verified Listing</Text>
+              <View
+                style={[
+                  styles.verifiedPill,
+                  !isDirectOwner && { backgroundColor: "#F59E0B" },
+                ]}
+              >
+                <Text style={styles.verifiedPillText}>
+                  {isDirectOwner
+                    ? "✓ Direct Owner • Zero Brokerage"
+                    : "Listed by Broker / Agent"}
+                </Text>
               </View>
             </View>
 
@@ -127,7 +168,11 @@ export default function PropertyDetailsScreen({
               <View
                 style={[
                   styles.priceRow,
-                  isSmallMobile && { flexDirection: "column", alignItems: "flex-start", gap: 10 },
+                  isSmallMobile && {
+                    flexDirection: "column",
+                    alignItems: "flex-start",
+                    gap: 10,
+                  },
                 ]}
               >
                 <View>
@@ -136,6 +181,11 @@ export default function PropertyDetailsScreen({
                     {property.priceLabel}
                     <Text style={styles.perMonth}> / month</Text>
                   </Text>
+                  {property.maintenance ? (
+                    <Text style={styles.maintenanceNote}>
+                      + {property.maintenance} maintenance
+                    </Text>
+                  ) : null}
                 </View>
 
                 <View style={styles.depositBox}>
@@ -166,6 +216,25 @@ export default function PropertyDetailsScreen({
                   <Text style={styles.specSub}>Area / Info</Text>
                 </View>
               </View>
+
+              {/* EXTRA PAN-INDIA INFO PILLS */}
+              <View style={styles.extraInfoRow}>
+                <View style={styles.extraPill}>
+                  <Text style={styles.extraPillText}>
+                    🪑 {property.furnishing || "Semi-Furnished"}
+                  </Text>
+                </View>
+                <View style={styles.extraPill}>
+                  <Text style={styles.extraPillText}>
+                    🅿️ {property.parking || "Bike & Car Parking"}
+                  </Text>
+                </View>
+                <View style={styles.extraPill}>
+                  <Text style={styles.extraPillText}>
+                    📅 Available: {property.availableFrom || "Immediately"}
+                  </Text>
+                </View>
+              </View>
             </View>
 
             {/* DESCRIPTION */}
@@ -178,7 +247,7 @@ export default function PropertyDetailsScreen({
               <Text style={styles.sectionHeading}>About This Property</Text>
               <Text style={styles.descriptionText}>
                 {property.description ||
-                  `Well-maintained ${property.title} located in a prime residential area of ${property.location}. Close to IT hubs, supermarkets, public transport, and daily essentials. Ideal for ${property.type.toLowerCase()} tenants looking for a peaceful stay.`}
+                  `Well-maintained ${property.title} located in a prime residential area of ${property.location}. Close to workplaces, supermarkets, public transport, and daily essentials. Ideal for ${property.type.toLowerCase()} tenants looking for a peaceful stay.`}
               </Text>
             </View>
 
@@ -200,7 +269,7 @@ export default function PropertyDetailsScreen({
             </View>
           </View>
 
-          {/* RIGHT COLUMN: OWNER CARD + ENQUIRY FORM */}
+          {/* RIGHT COLUMN */}
           <View style={[isDesktop && styles.rightColumn]}>
             {/* OWNER CARD */}
             <View
@@ -210,33 +279,55 @@ export default function PropertyDetailsScreen({
                 isDesktop && { marginTop: 0 },
               ]}
             >
-              <Text style={styles.sectionHeading}>Property Owner</Text>
+              <Text style={styles.sectionHeading}>
+                {isDirectOwner ? "Property Owner" : "Listed By Agent"}
+              </Text>
               <View style={styles.ownerRow}>
                 <View style={styles.ownerAvatar}>
                   <Text style={styles.ownerAvatarText}>
-                    {(property.ownerName || "R")[0]}
+                    {(property.ownerName || "R")[0].toUpperCase()}
                   </Text>
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.ownerName}>
-                    {property.ownerName || "Ramesh Reddy"}
+                    {property.ownerName || "Property Owner"}
                   </Text>
                   <Text style={styles.ownerRole}>
-                    Verified Owner • Hyderabad
+                    {isDirectOwner
+                      ? "Direct Owner • Zero Brokerage"
+                      : "Broker / Agent"}
                   </Text>
                 </View>
+              </View>
+
+              <View style={styles.contactActionsRow}>
                 <TouchableOpacity
                   style={styles.callBtn}
-                  onPress={() =>
-                    Alert.alert(
-                      "Owner Contact",
-                      `Phone: ${property.ownerPhone || "+91 98480 12345"}`
-                    )
-                  }
+                  onPress={handleCallOwner}
                 >
-                  <Text style={styles.callBtnText}>📞 Call</Text>
+                  <Text style={styles.callBtnText}>📞 Call Now</Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={styles.whatsappBtn}
+                  onPress={handleWhatsAppOwner}
+                >
+                  <Text style={styles.whatsappBtnText}>💬 WhatsApp</Text>
                 </TouchableOpacity>
               </View>
+            </View>
+
+            {/* SAFETY REMINDER */}
+            <View
+              style={[
+                styles.safetyCard,
+                (isTablet || isDesktop) && { marginHorizontal: 0 },
+              ]}
+            >
+              <Text style={styles.safetyText}>
+                🛡️ Safety Tip: Always visit the property or verify via video
+                call before paying any token or advance amount.
+              </Text>
             </View>
 
             {/* SEND ENQUIRY FORM */}
@@ -312,12 +403,8 @@ const styles = StyleSheet.create({
     alignItems: "flex-start",
     gap: 20,
   },
-  leftColumn: {
-    flex: 1.45,
-  },
-  rightColumn: {
-    flex: 0.9,
-  },
+  leftColumn: { flex: 1.45 },
+  rightColumn: { flex: 0.9 },
   imageContainer: { position: "relative" },
   imageRounded: { borderRadius: 18, overflow: "hidden" },
   coverImage: { width: "100%", height: 240, backgroundColor: "#CBD5E1" },
@@ -367,6 +454,7 @@ const styles = StyleSheet.create({
   priceLabel: { fontSize: 10, fontWeight: "800", color: "#64748B" },
   priceValue: { fontSize: 22, fontWeight: "900", color: "#1D4ED8", marginTop: 2 },
   perMonth: { fontSize: 12, fontWeight: "400", color: "#64748B" },
+  maintenanceNote: { fontSize: 11, color: "#64748B", marginTop: 2, fontWeight: "600" },
   depositBox: {
     backgroundColor: "#EFF6FF",
     paddingHorizontal: 12,
@@ -393,6 +481,19 @@ const styles = StyleSheet.create({
   specIcon: { fontSize: 20, marginBottom: 4 },
   specTitle: { fontSize: 13, fontWeight: "800", color: "#0F172A" },
   specSub: { fontSize: 10, color: "#64748B", marginTop: 2 },
+  extraInfoRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+    marginTop: 14,
+  },
+  extraPill: {
+    backgroundColor: "#F1F5F9",
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
+  },
+  extraPillText: { fontSize: 11, fontWeight: "700", color: "#334155" },
   sectionCard: {
     backgroundColor: "#FFFFFF",
     marginHorizontal: 14,
@@ -429,13 +530,37 @@ const styles = StyleSheet.create({
   ownerAvatarText: { color: "#FFFFFF", fontSize: 18, fontWeight: "900" },
   ownerName: { fontSize: 15, fontWeight: "800", color: "#0F172A" },
   ownerRole: { fontSize: 11, color: "#64748B", marginTop: 2 },
-  callBtn: {
-    backgroundColor: "#10B981",
-    paddingHorizontal: 14,
-    paddingVertical: 9,
-    borderRadius: 10,
+  contactActionsRow: {
+    flexDirection: "row",
+    gap: 10,
+    marginTop: 14,
   },
-  callBtnText: { color: "#FFFFFF", fontWeight: "800", fontSize: 12 },
+  callBtn: {
+    flex: 1,
+    backgroundColor: "#1D4ED8",
+    paddingVertical: 11,
+    borderRadius: 10,
+    alignItems: "center",
+  },
+  callBtnText: { color: "#FFFFFF", fontWeight: "800", fontSize: 13 },
+  whatsappBtn: {
+    flex: 1,
+    backgroundColor: "#10B981",
+    paddingVertical: 11,
+    borderRadius: 10,
+    alignItems: "center",
+  },
+  whatsappBtnText: { color: "#FFFFFF", fontWeight: "800", fontSize: 13 },
+  safetyCard: {
+    backgroundColor: "#FFFBEB",
+    borderWidth: 1,
+    borderColor: "#FDE68A",
+    marginHorizontal: 14,
+    marginTop: 14,
+    padding: 13,
+    borderRadius: 12,
+  },
+  safetyText: { fontSize: 12, color: "#92400E", lineHeight: 18, fontWeight: "600" },
   enquiryInput: {
     backgroundColor: "#F8FAFC",
     borderWidth: 1,
