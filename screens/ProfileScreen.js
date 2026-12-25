@@ -21,6 +21,8 @@ export default function ProfileScreen({
   myListingsCount = 0,
   myListings = [],
   myEnquiries = [],
+  myHotelBookings = [],
+  onUpdateBookingStatus,
   onDeleteEnquiry,
   onUpdateListing,
   onDeleteListing,
@@ -109,12 +111,12 @@ export default function ProfileScreen({
     }
   };
 
-  const handleCallTenant = async (phone) => {
+  const handleCallNumber = async (phone, label = "Phone") => {
     const digits = (phone || "").replace(/[^0-9]/g, "");
     if (!digits) {
       setInfoModal({
         title: "No Phone Provided",
-        msg: "This tenant did not leave a phone number.",
+        msg: `No contact number was provided for this ${label.toLowerCase()}.`,
       });
       return;
     }
@@ -125,10 +127,10 @@ export default function ProfileScreen({
       if (supported) {
         await Linking.openURL(telUrl);
       } else {
-        setInfoModal({ title: "Tenant Phone", msg: `Phone: +${number}` });
+        setInfoModal({ title: label, msg: `Phone: +${number}` });
       }
     } catch (_) {
-      setInfoModal({ title: "Tenant Phone", msg: `Phone: +${number}` });
+      setInfoModal({ title: label, msg: `Phone: +${number}` });
     }
   };
 
@@ -154,6 +156,40 @@ export default function ProfileScreen({
         msg: `Message manually on: +${number}`,
       });
     }
+  };
+
+  const handleWhatsAppGuest = async (booking) => {
+    const digits = (booking.guestPhone || "").replace(/[^0-9]/g, "");
+    if (!digits) {
+      setInfoModal({
+        title: "No Phone Provided",
+        msg: "This guest did not leave a WhatsApp number.",
+      });
+      return;
+    }
+    const number = digits.length === 10 ? `91${digits}` : digits;
+    const text = encodeURIComponent(
+      `Hi ${booking.guestName || "there"}, regarding your ToLetHub stay request at "${booking.hotelName}" (${booking.checkInDate} to ${booking.checkOutDate}, ${booking.roomType || "Room"}).`
+    );
+    const waUrl = `https://wa.me/${number}?text=${text}`;
+    try {
+      await Linking.openURL(waUrl);
+    } catch (_) {
+      setInfoModal({
+        title: "WhatsApp Unavailable",
+        msg: `Message manually on: +${number}`,
+      });
+    }
+  };
+
+  const getBookingBadgeStyle = (status) => {
+    if (status === "confirmed") {
+      return { bg: "#ECFDF5", color: "#065F46", label: "Confirmed" };
+    }
+    if (status === "cancelled") {
+      return { bg: "#FEE2E2", color: "#991B1B", label: "Cancelled" };
+    }
+    return { bg: "#FEF3C7", color: "#92400E", label: "Pending" };
   };
 
   return (
@@ -251,7 +287,7 @@ export default function ProfileScreen({
               >
                 <Text style={styles.statIcon}>❤️</Text>
                 <Text style={styles.statNum}>{savedCount}</Text>
-                <Text style={styles.statLabel}>Saved Homes</Text>
+                <Text style={styles.statLabel}>Saved</Text>
               </Pressable>
 
               <Pressable
@@ -263,7 +299,7 @@ export default function ProfileScreen({
               >
                 <Text style={styles.statIcon}>🏠</Text>
                 <Text style={styles.statNum}>{totalListings}</Text>
-                <Text style={styles.statLabel}>Posted Listings</Text>
+                <Text style={styles.statLabel}>Listings</Text>
               </Pressable>
 
               <View style={styles.statCard}>
@@ -272,6 +308,14 @@ export default function ProfileScreen({
                   {myEnquiries.length}
                 </Text>
                 <Text style={styles.statLabel}>Enquiries</Text>
+              </View>
+
+              <View style={styles.statCard}>
+                <Text style={styles.statIcon}>🏨</Text>
+                <Text style={[styles.statNum, { color: "#2563EB" }]}>
+                  {myHotelBookings.length}
+                </Text>
+                <Text style={styles.statLabel}>Bookings</Text>
               </View>
             </View>
 
@@ -343,7 +387,7 @@ export default function ProfileScreen({
             </View>
           </View>
 
-          {/* RIGHT COLUMN: MY LISTINGS + ENQUIRIES + QUICK ACTIONS + PREFERENCES + LOGOUT */}
+          {/* RIGHT COLUMN: MY LISTINGS + ENQUIRIES + HOTEL BOOKINGS + QUICK ACTIONS */}
           <View style={[isDesktop && { flex: 1.15 }]}>
             {/* MY LISTINGS MANAGER */}
             <View style={styles.sectionCard}>
@@ -506,7 +550,9 @@ export default function ProfileScreen({
                       {enq.tenantPhone ? (
                         <>
                           <Pressable
-                            onPress={() => handleCallTenant(enq.tenantPhone)}
+                            onPress={() =>
+                              handleCallNumber(enq.tenantPhone, "Tenant Phone")
+                            }
                             style={[
                               styles.miniActionBtn,
                               { backgroundColor: "#EFF6FF" },
@@ -557,6 +603,178 @@ export default function ProfileScreen({
                     </View>
                   </View>
                 ))
+              )}
+            </View>
+
+            {/* HOTEL BOOKING REQUESTS INBOX */}
+            <View style={styles.sectionCard}>
+              <View style={styles.sectionHeaderRow}>
+                <View>
+                  <Text style={styles.sectionHeading}>
+                    Hotel Booking Requests
+                  </Text>
+                  <Text style={styles.sectionSub}>
+                    Manage check-in requests for your hotels, homestays & resorts.
+                  </Text>
+                </View>
+                <View
+                  style={[styles.countBadge, { backgroundColor: "#EFF6FF" }]}
+                >
+                  <Text
+                    style={[styles.countBadgeText, { color: "#1D4ED8" }]}
+                  >
+                    {myHotelBookings.length}
+                  </Text>
+                </View>
+              </View>
+
+              {myHotelBookings.length === 0 ? (
+                <View style={styles.emptyBox}>
+                  <Text style={{ fontSize: 24, marginBottom: 4 }}>🏨</Text>
+                  <Text style={styles.emptyTitle}>No hotel bookings yet</Text>
+                  <Text style={styles.emptySub}>
+                    Incoming short-stay booking requests will appear here.
+                  </Text>
+                </View>
+              ) : (
+                myHotelBookings.map((booking) => {
+                  const badge = getBookingBadgeStyle(booking.status);
+                  return (
+                    <View key={booking.id} style={styles.enquiryItem}>
+                      <View style={styles.enquiryTopRow}>
+                        <Text style={styles.enquiryTenant} numberOfLines={1}>
+                          🏨 {booking.hotelName || "Hotel Stay"}
+                        </Text>
+                        <View
+                          style={[
+                            styles.statusPill,
+                            { backgroundColor: badge.bg },
+                          ]}
+                        >
+                          <Text
+                            style={[
+                              styles.statusPillText,
+                              { color: badge.color },
+                            ]}
+                          >
+                            {badge.label}
+                          </Text>
+                        </View>
+                      </View>
+
+                      <Text style={styles.enquiryPhone}>
+                        👤 {booking.guestName || "Guest"}
+                        {booking.guestPhone ? ` • 📞 ${booking.guestPhone}` : ""}
+                      </Text>
+
+                      <Text style={styles.bookingMeta}>
+                        📅 {booking.checkInDate} → {booking.checkOutDate} (
+                        {booking.nights || 1}{" "}
+                        {Number(booking.nights || 1) === 1 ? "night" : "nights"})
+                      </Text>
+
+                      <Text style={styles.bookingMeta}>
+                        🛏️ {booking.roomType || "Standard Room"} •{" "}
+                        {booking.guestsCount || 1} Guests •{" "}
+                        {booking.roomsCount || 1} Room(s)
+                      </Text>
+
+                      <Text style={styles.bookingTotal}>
+                        Estimated Total: ₹
+                        {Number(booking.estimatedTotal || 0).toLocaleString(
+                          "en-IN"
+                        )}
+                      </Text>
+
+                      <View style={styles.listingActionsRow}>
+                        {booking.guestPhone ? (
+                          <>
+                            <Pressable
+                              onPress={() =>
+                                handleCallNumber(
+                                  booking.guestPhone,
+                                  "Guest Phone"
+                                )
+                              }
+                              style={[
+                                styles.miniActionBtn,
+                                { backgroundColor: "#EFF6FF" },
+                              ]}
+                            >
+                              <Text
+                                style={[
+                                  styles.miniActionText,
+                                  { color: "#1D4ED8" },
+                                ]}
+                              >
+                                📞 Call
+                              </Text>
+                            </Pressable>
+
+                            <Pressable
+                              onPress={() => handleWhatsAppGuest(booking)}
+                              style={[
+                                styles.miniActionBtn,
+                                { backgroundColor: "#ECFDF5" },
+                              ]}
+                            >
+                              <Text
+                                style={[
+                                  styles.miniActionText,
+                                  { color: "#065F46" },
+                                ]}
+                              >
+                                💬 WhatsApp
+                              </Text>
+                            </Pressable>
+                          </>
+                        ) : null}
+
+                        {booking.status !== "confirmed" && (
+                          <Pressable
+                            onPress={() =>
+                              onUpdateBookingStatus?.(booking.id, "confirmed")
+                            }
+                            style={[
+                              styles.miniActionBtn,
+                              { backgroundColor: "#ECFDF5" },
+                            ]}
+                          >
+                            <Text
+                              style={[
+                                styles.miniActionText,
+                                { color: "#065F46" },
+                              ]}
+                            >
+                              ✓ Confirm
+                            </Text>
+                          </Pressable>
+                        )}
+
+                        {booking.status !== "cancelled" && (
+                          <Pressable
+                            onPress={() =>
+                              onUpdateBookingStatus?.(booking.id, "cancelled")
+                            }
+                            style={[
+                              styles.miniActionBtn,
+                              { backgroundColor: "#FEF2F2" },
+                            ]}
+                          >
+                            <Text
+                              style={[
+                                styles.miniActionText,
+                                { color: "#DC2626" },
+                              ]}
+                            >
+                              ✕ Cancel
+                            </Text>
+                          </Pressable>
+                        )}
+                      </View>
+                    </View>
+                  );
+                })
               )}
             </View>
 
@@ -994,24 +1212,24 @@ const styles = StyleSheet.create({
   // STATS ROW
   statsRow: {
     flexDirection: "row",
-    gap: 10,
+    gap: 8,
     marginTop: 14,
   },
   statCard: {
     flex: 1,
     backgroundColor: "#FFFFFF",
     borderRadius: 16,
-    paddingVertical: 14,
-    paddingHorizontal: 8,
+    paddingVertical: 12,
+    paddingHorizontal: 6,
     alignItems: "center",
     borderWidth: 1,
     borderColor: "#E2E8F0",
   },
   statCardHover: { borderColor: "#2563EB", transform: [{ translateY: -2 }] },
-  statIcon: { fontSize: 18, marginBottom: 4 },
-  statNum: { fontSize: 18, fontWeight: "900", color: "#1D4ED8" },
+  statIcon: { fontSize: 17, marginBottom: 4 },
+  statNum: { fontSize: 17, fontWeight: "900", color: "#1D4ED8" },
   statLabel: {
-    fontSize: 11,
+    fontSize: 10.5,
     color: "#64748B",
     fontWeight: "700",
     marginTop: 2,
@@ -1119,7 +1337,7 @@ const styles = StyleSheet.create({
   },
   miniActionText: { fontSize: 11, fontWeight: "700", color: "#0F172A" },
 
-  // ENQUIRIES
+  // ENQUIRIES & HOTEL BOOKINGS
   enquiryItem: {
     paddingVertical: 12,
     borderTopWidth: 1,
@@ -1131,7 +1349,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 8,
   },
-  enquiryTenant: { fontSize: 13.5, fontWeight: "800", color: "#0F172A" },
+  enquiryTenant: { fontSize: 13.5, fontWeight: "800", color: "#0F172A", flex: 1 },
   enquiryProperty: {
     fontSize: 11,
     fontWeight: "700",
@@ -1142,13 +1360,25 @@ const styles = StyleSheet.create({
     fontSize: 11.5,
     color: "#475569",
     fontWeight: "600",
-    marginTop: 2,
+    marginTop: 3,
   },
   enquiryMessage: {
     fontSize: 12.5,
     color: "#334155",
     lineHeight: 18,
     marginTop: 5,
+  },
+  bookingMeta: {
+    fontSize: 12,
+    color: "#334155",
+    marginTop: 3,
+    fontWeight: "600",
+  },
+  bookingTotal: {
+    fontSize: 12.5,
+    color: "#1D4ED8",
+    fontWeight: "900",
+    marginTop: 4,
   },
 
   // ACCOUNT MODE

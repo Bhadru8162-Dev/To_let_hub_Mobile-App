@@ -111,6 +111,13 @@ export default function LandingScreen({ onNavigate }) {
     setAuthModal({ visible: true, title, subtitle });
   };
 
+  const openHotelsPrompt = () => {
+    openAuthModal(
+      "🏨 Hotels & Short Stays",
+      "Login or sign up to browse verified hotels, homestays, hostels, and resorts across India with direct host booking."
+    );
+  };
+
   const closeAuthModal = () => {
     setAuthModal({ visible: false, title: "", subtitle: "" });
   };
@@ -179,6 +186,16 @@ export default function LandingScreen({ onNavigate }) {
                   <Text style={styles.desktopNavText}>{nav.label}</Text>
                 </Pressable>
               ))}
+
+              <Pressable
+                onPress={openHotelsPrompt}
+                style={({ hovered }) => [
+                  styles.navHotelBtn,
+                  hovered && { backgroundColor: "rgba(37, 99, 235, 0.35)" },
+                ]}
+              >
+                <Text style={styles.navHotelText}>🏨 Hotels & Stays</Text>
+              </Pressable>
             </View>
           )}
 
@@ -253,6 +270,16 @@ export default function LandingScreen({ onNavigate }) {
             </Pressable>
           ))}
 
+          <Pressable
+            onPress={openHotelsPrompt}
+            style={({ hovered }) => [
+              styles.drawerHotelLink,
+              hovered && { backgroundColor: "rgba(37, 99, 235, 0.3)" },
+            ]}
+          >
+            <Text style={styles.drawerHotelText}>🏨 Hotels & Short Stays</Text>
+          </Pressable>
+
           <View style={styles.drawerAuthRow}>
             <Pressable
               onPress={() => goToPage("login")}
@@ -283,7 +310,7 @@ export default function LandingScreen({ onNavigate }) {
             <View style={[isDesktop && { flex: 1.1, paddingRight: 32 }]}>
               <View style={styles.trustBadge}>
                 <Text style={styles.trustBadgeText}>
-                  🛡️ Trusted platform for finding rental properties
+                  🛡️ Trusted platform for finding rentals & short stays
                 </Text>
               </View>
 
@@ -303,9 +330,9 @@ export default function LandingScreen({ onNavigate }) {
                   isDesktop && { fontSize: 15, lineHeight: 23 },
                 ]}
               >
-                Discover rental properties across India without searching
-                street-by-street. Find a home that matches your budget,
-                location, and lifestyle.
+                Discover rental properties, PGs, and short-stay hotels across
+                India without searching street-by-street. Find a stay that
+                matches your budget, location, and lifestyle.
               </Text>
 
               {/* SEARCH BOX */}
@@ -363,6 +390,34 @@ export default function LandingScreen({ onNavigate }) {
                   <Text style={styles.secondaryBtnText}>📍 Find Nearby</Text>
                 </Pressable>
               </View>
+
+              {/* PAN-INDIA HOTELS & SHORT STAYS CARD */}
+              <Pressable
+                onPress={openHotelsPrompt}
+                style={({ hovered, pressed }) => [
+                  styles.hotelFeatureCard,
+                  hovered && {
+                    borderColor: "#60A5FA",
+                    backgroundColor: "rgba(30, 41, 59, 1)",
+                    transform: [{ translateY: -2 }],
+                  },
+                  pressed && { transform: [{ scale: 0.99 }] },
+                ]}
+              >
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.hotelFeatureKicker}>
+                    NEW • PAN-INDIA STAYS
+                  </Text>
+                  <Text style={styles.hotelFeatureTitle}>
+                    🏨 Hotels, Homestays & Resorts
+                  </Text>
+                  <Text style={styles.hotelFeatureSub}>
+                    Book verified nightly & weekly stays across India. Login or
+                    sign up to browse & book.
+                  </Text>
+                </View>
+                <Text style={styles.hotelFeatureArrow}>→</Text>
+              </Pressable>
             </View>
 
             {/* HERO IMAGE + RATING CARD */}
@@ -376,7 +431,7 @@ export default function LandingScreen({ onNavigate }) {
                 source={{
                   uri: "https://images.unsplash.com/photo-1560185008-b033106af5c3?w=1000",
                 }}
-                style={[styles.heroImage, isDesktop && { height: 320 }]}
+                style={[styles.heroImage, isDesktop && { height: 340 }]}
               />
               <View style={styles.ratingCard}>
                 <Text style={styles.ratingTitle}>⭐ 4.8/5</Text>
@@ -396,8 +451,8 @@ export default function LandingScreen({ onNavigate }) {
         >
           {[
             { icon: "🏠", num: "1000+", label: "Properties" },
+            { icon: "🏨", num: "18+", label: "Hotel Cities" },
             { icon: "👥", num: "500+", label: "Property Owners" },
-            { icon: "🇮🇳", num: "50+", label: "Areas Covered" },
             { icon: "🔒", num: "OTP", label: "Secure Platform" },
           ].map((stat) => (
             <Pressable
@@ -405,7 +460,7 @@ export default function LandingScreen({ onNavigate }) {
               onPress={() =>
                 openAuthModal(
                   `${stat.num} ${stat.label}`,
-                  "Login or sign up to explore verified listings across India on ToLetHub."
+                  "Login or sign up to explore verified rentals and hotels across India on ToLetHub."
                 )
               }
               style={({ hovered }) => [
@@ -653,15 +708,15 @@ export default function LandingScreen({ onNavigate }) {
                 Find a Home <Text style={{ color: "#2563EB" }}>Near You</Text>
               </Text>
               <Text style={styles.nearbyDesc}>
-                Explore rentals in Hyderabad, Bengaluru, Mumbai, Delhi NCR,
-                Pune, Chennai, Kolkata, Jaipur, Kochi, Guwahati, Shillong, and
-                more.
+                Explore rentals and short-stay hotels in Hyderabad, Bengaluru,
+                Mumbai, Delhi NCR, Pune, Chennai, Kolkata, Jaipur, Kochi,
+                Guwahati, Shillong, and more.
               </Text>
 
               <Pressable
                 onPress={() =>
                   openAuthModal(
-                    "Explore Pan-India Rentals",
+                    "Explore Pan-India Rentals & Hotels",
                     "Login or sign up to unlock city-wise and locality discovery across India."
                   )
                 }
@@ -703,8 +758,8 @@ export default function LandingScreen({ onNavigate }) {
           <View style={styles.cta}>
             <Text style={styles.ctaTitle}>Have a Property to Rent?</Text>
             <Text style={styles.ctaDesc}>
-              List your property on ToLetHub and reach potential tenants across
-              India easily.
+              List your property or hotel on ToLetHub and reach potential
+              tenants and guests across India easily.
             </Text>
 
             <Pressable
@@ -750,9 +805,9 @@ export default function LandingScreen({ onNavigate }) {
               </View>
 
               <Text style={styles.footerBrandDesc}>
-                Making it easier for bachelors, students, and families across
-                India to find rental properties without the hassle of searching
-                street-by-street.
+                Making it easier for bachelors, students, families, and
+                travellers across India to find rentals and verified short stays
+                without the hassle of searching street-by-street.
               </Text>
             </View>
 
@@ -763,11 +818,15 @@ export default function LandingScreen({ onNavigate }) {
               ]}
             >
               <View style={[styles.footerCol, !isMobile && { flex: 1 }]}>
-                <Text style={styles.footerColTitle}>For Tenants</Text>
+                <Text style={styles.footerColTitle}>For Tenants & Guests</Text>
                 {[
                   {
                     label: "Find Properties",
                     action: () => scrollToSection("properties"),
+                  },
+                  {
+                    label: "Hotels & Short Stays",
+                    action: openHotelsPrompt,
                   },
                   {
                     label: "Search Nearby",
@@ -1004,6 +1063,20 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: "700",
   },
+  navHotelBtn: {
+    backgroundColor: "rgba(37, 99, 235, 0.18)",
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 9,
+    borderWidth: 1,
+    borderColor: "rgba(96, 165, 250, 0.45)",
+    marginLeft: 4,
+  },
+  navHotelText: {
+    color: "#FFFFFF",
+    fontSize: 12.5,
+    fontWeight: "800",
+  },
   logo: {
     flexDirection: "row",
     alignItems: "center",
@@ -1070,6 +1143,16 @@ const styles = StyleSheet.create({
     borderRadius: 8,
   },
   drawerLinkText: { color: "#E2E8F0", fontSize: 14, fontWeight: "700" },
+  drawerHotelLink: {
+    marginTop: 6,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    borderRadius: 9,
+    backgroundColor: "rgba(37, 99, 235, 0.18)",
+    borderWidth: 1,
+    borderColor: "rgba(96, 165, 250, 0.45)",
+  },
+  drawerHotelText: { color: "#FFFFFF", fontSize: 14, fontWeight: "800" },
   drawerAuthRow: { flexDirection: "row", gap: 10, marginTop: 10 },
   drawerLoginBtn: {
     flex: 1,
@@ -1177,6 +1260,43 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   secondaryBtnText: { color: "#F8FAFC", fontWeight: "800", fontSize: 12.5 },
+
+  // HOTEL FEATURE CARD
+  hotelFeatureCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "rgba(30, 41, 59, 0.9)",
+    borderWidth: 1.5,
+    borderColor: "#334155",
+    borderRadius: 16,
+    padding: 16,
+    marginTop: 16,
+    gap: 12,
+  },
+  hotelFeatureKicker: {
+    color: "#60A5FA",
+    fontSize: 10,
+    fontWeight: "900",
+    letterSpacing: 1.2,
+  },
+  hotelFeatureTitle: {
+    color: "#FFFFFF",
+    fontSize: 15.5,
+    fontWeight: "900",
+    marginTop: 3,
+  },
+  hotelFeatureSub: {
+    color: "#CBD5E1",
+    fontSize: 12,
+    marginTop: 3,
+    lineHeight: 17,
+  },
+  hotelFeatureArrow: {
+    color: "#60A5FA",
+    fontSize: 22,
+    fontWeight: "900",
+  },
+
   heroImageWrap: { marginTop: 20, position: "relative" },
   heroImage: { width: "100%", height: 195, borderRadius: 18 },
   ratingCard: {

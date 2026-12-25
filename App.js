@@ -24,6 +24,8 @@ import HomeScreen from "./screens/HomeScreen";
 import PropertyDetailsScreen from "./screens/PropertyDetailsScreen";
 import PostPropertyScreen from "./screens/PostPropertyScreen";
 import ProfileScreen from "./screens/ProfileScreen";
+import HotelsScreen from "./screens/HotelsScreen";
+import HotelDetailsScreen from "./screens/HotelDetailsScreen";
 
 const starterProperties = [
   {
@@ -248,14 +250,134 @@ const starterProperties = [
   },
 ];
 
+const starterHotels = [
+  {
+    id: "hotel-1",
+    name: "Deccan Comfort Inn",
+    city: "Hyderabad",
+    state: "Telangana",
+    location: "Banjara Hills, Hyderabad",
+    category: "Budget Hotel",
+    pricePerNight: 1800,
+    priceLabel: "₹1,800",
+    roomTypes: ["Standard AC", "Deluxe Queen", "Family Suite"],
+    amenities: ["Free Wi-Fi", "AC", "Breakfast", "Parking", "24/7 Check-in"],
+    checkInTime: "12:00 PM",
+    checkOutTime: "11:00 AM",
+    rating: 4.5,
+    ownerName: "Ramesh Reddy",
+    ownerPhone: "+91 98480 11223",
+    status: "available",
+    image: "https://images.unsplash.com/photo-1566073771259-6a8506099945?w=800",
+  },
+  {
+    id: "hotel-2",
+    name: "Pine Mist Homestay",
+    city: "Shillong",
+    state: "Meghalaya",
+    location: "Police Bazar, Shillong",
+    category: "Homestay",
+    pricePerNight: 2400,
+    priceLabel: "₹2,400",
+    roomTypes: ["Mountain View Room", "Deluxe Twin", "Family Cottage"],
+    amenities: ["Free Wi-Fi", "Geyser", "Breakfast", "Hill View", "Parking"],
+    checkInTime: "1:00 PM",
+    checkOutTime: "11:00 AM",
+    rating: 4.8,
+    ownerName: "Wansuk Marbaniang",
+    ownerPhone: "+91 97001 55667",
+    status: "available",
+    image: "https://images.unsplash.com/photo-1542314831-068cd1dbfeeb?w=800",
+  },
+  {
+    id: "hotel-3",
+    name: "Palm Breeze Resort",
+    city: "Goa",
+    state: "Goa",
+    location: "Calangute, Goa",
+    category: "Resort",
+    pricePerNight: 3600,
+    priceLabel: "₹3,600",
+    roomTypes: ["Poolside King", "Deluxe Balcony", "Villa Suite"],
+    amenities: ["Swimming Pool", "Free Wi-Fi", "AC", "Breakfast", "Beach Access"],
+    checkInTime: "2:00 PM",
+    checkOutTime: "11:00 AM",
+    rating: 4.7,
+    ownerName: "Nikhil Kamat",
+    ownerPhone: "+91 98220 33445",
+    status: "available",
+    image: "https://images.unsplash.com/photo-1571896349842-33c89424de2d?w=800",
+  },
+  {
+    id: "hotel-4",
+    name: "Tech Hub Urban Suites",
+    city: "Bengaluru",
+    state: "Karnataka",
+    location: "Indiranagar, Bengaluru",
+    category: "Boutique",
+    pricePerNight: 2600,
+    priceLabel: "₹2,600",
+    roomTypes: ["Executive Room", "Studio Suite", "Deluxe King"],
+    amenities: ["High-Speed Wi-Fi", "AC", "Work Desk", "Gym", "24/7 Check-in"],
+    checkInTime: "12:00 PM",
+    checkOutTime: "11:00 AM",
+    rating: 4.6,
+    ownerName: "Kavya Shetty",
+    ownerPhone: "+91 98450 77889",
+    status: "available",
+    image: "https://images.unsplash.com/photo-1551882547-ff40c63fe5fa?w=800",
+  },
+  {
+    id: "hotel-5",
+    name: "Pink Haveli Stay",
+    city: "Jaipur",
+    state: "Rajasthan",
+    location: "Bani Park, Jaipur",
+    category: "Homestay",
+    pricePerNight: 1950,
+    priceLabel: "₹1,950",
+    roomTypes: ["Heritage Room", "Courtyard Deluxe", "Royal Family"],
+    amenities: ["Breakfast", "AC", "Free Wi-Fi", "Rooftop Cafe", "Parking"],
+    checkInTime: "12:00 PM",
+    checkOutTime: "10:30 AM",
+    rating: 4.7,
+    ownerName: "Vikram Singh",
+    ownerPhone: "+91 98290 44551",
+    status: "available",
+    image: "https://images.unsplash.com/photo-1582719508461-905c673771fd?w=800",
+  },
+  {
+    id: "hotel-6",
+    name: "Backpacker Transit Hostel",
+    city: "Guwahati",
+    state: "Assam",
+    location: "Paltan Bazar, Guwahati",
+    category: "Hostel / Dorm",
+    pricePerNight: 650,
+    priceLabel: "₹650",
+    roomTypes: ["Mixed Dorm Bed", "Female Dorm Bed", "Private Budget Room"],
+    amenities: ["Free Wi-Fi", "Lockers", "Common Lounge", "24/7 Check-in"],
+    checkInTime: "12:00 PM",
+    checkOutTime: "11:00 AM",
+    rating: 4.4,
+    ownerName: "Anirban Bora",
+    ownerPhone: "+91 94350 99881",
+    status: "available",
+    image: "https://images.unsplash.com/photo-1555854877-bab0e564b8d5?w=800",
+  },
+];
+
 export default function App() {
   const [screen, setScreen] = useState("landing");
   const [user, setUser] = useState(null);
   const [authLoading, setAuthLoading] = useState(true);
   const [properties, setProperties] = useState(starterProperties);
+  const [hotels, setHotels] = useState(starterHotels);
   const [enquiries, setEnquiries] = useState([]);
+  const [hotelBookings, setHotelBookings] = useState([]);
   const [favorites, setFavorites] = useState([]);
   const [selectedProperty, setSelectedProperty] = useState(null);
+  const [selectedHotel, setSelectedHotel] = useState(null);
 
   // Listen to Firebase Auth state
   useEffect(() => {
@@ -277,6 +399,7 @@ export default function App() {
       } else {
         setUser(null);
         setEnquiries([]);
+        setHotelBookings([]);
         setFavorites([]);
       }
       setAuthLoading(false);
@@ -308,6 +431,29 @@ export default function App() {
       return () => unsubscribe();
     } catch (_) {
       setProperties(starterProperties);
+    }
+  }, []);
+
+  // Listen to Firestore hotels in real time
+  useEffect(() => {
+    try {
+      const q = query(collection(db, "hotels"), orderBy("createdAt", "desc"));
+      const unsubscribe = onSnapshot(
+        q,
+        (snapshot) => {
+          const cloudHotels = snapshot.docs.map((docSnap) => ({
+            id: docSnap.id,
+            ...docSnap.data(),
+          }));
+          setHotels([...cloudHotels, ...starterHotels]);
+        },
+        () => {
+          setHotels(starterHotels);
+        }
+      );
+      return () => unsubscribe();
+    } catch (_) {
+      setHotels(starterHotels);
     }
   }, []);
 
@@ -347,6 +493,42 @@ export default function App() {
     }
   }, [user?.uid]);
 
+  // Listen to hotel booking requests for the logged-in owner
+  useEffect(() => {
+    if (!user?.uid) {
+      setHotelBookings([]);
+      return;
+    }
+
+    try {
+      const q = query(
+        collection(db, "hotelBookings"),
+        where("ownerId", "==", user.uid)
+      );
+      const unsubscribe = onSnapshot(
+        q,
+        (snapshot) => {
+          const list = snapshot.docs.map((docSnap) => ({
+            id: docSnap.id,
+            ...docSnap.data(),
+          }));
+          list.sort((a, b) => {
+            const ta = a.createdAt?.seconds || 0;
+            const tb = b.createdAt?.seconds || 0;
+            return tb - ta;
+          });
+          setHotelBookings(list);
+        },
+        () => {
+          setHotelBookings([]);
+        }
+      );
+      return () => unsubscribe();
+    } catch (_) {
+      setHotelBookings([]);
+    }
+  }, [user?.uid]);
+
   // Listen to persistent favorites under users/{uid}
   useEffect(() => {
     if (!user?.uid) {
@@ -377,10 +559,8 @@ export default function App() {
       ? favorites.filter((id) => id !== propertyId)
       : [...favorites, propertyId];
 
-    // Update UI immediately
     setFavorites(updatedFavorites);
 
-    // Persist to Firestore when signed in
     if (user?.uid) {
       try {
         await setDoc(
@@ -443,6 +623,25 @@ export default function App() {
     }
   };
 
+  const handleAddHotelBooking = async (bookingData) => {
+    await addDoc(collection(db, "hotelBookings"), {
+      ...bookingData,
+      guestId: user?.uid || "guest",
+      status: "pending",
+      createdAt: serverTimestamp(),
+    });
+  };
+
+  const handleUpdateBookingStatus = async (bookingId, status) => {
+    try {
+      await updateDoc(doc(db, "hotelBookings", bookingId), { status });
+    } catch (_) {
+      setHotelBookings((prev) =>
+        prev.map((b) => (b.id === bookingId ? { ...b, status } : b))
+      );
+    }
+  };
+
   const handleLogout = async () => {
     try {
       await signOut(auth);
@@ -450,7 +649,9 @@ export default function App() {
     setUser(null);
     setFavorites([]);
     setEnquiries([]);
+    setHotelBookings([]);
     setSelectedProperty(null);
+    setSelectedHotel(null);
     setScreen("landing");
   };
 
@@ -514,8 +715,30 @@ export default function App() {
             setSelectedProperty(item);
             setScreen("details");
           }}
+          onOpenHotels={() => setScreen("hotels")}
           onOpenPostProperty={() => setScreen("post")}
           onOpenProfile={() => setScreen("profile")}
+        />
+      )}
+
+      {screen === "hotels" && (
+        <HotelsScreen
+          hotels={hotels}
+          onBack={() => setScreen("home")}
+          onSelectHotel={(hotel) => {
+            setSelectedHotel(hotel);
+            setScreen("hotelDetails");
+          }}
+          onOpenProfile={() => setScreen("profile")}
+        />
+      )}
+
+      {screen === "hotelDetails" && (
+        <HotelDetailsScreen
+          hotel={selectedHotel}
+          user={user}
+          onBack={() => setScreen("hotels")}
+          onBookHotel={handleAddHotelBooking}
         />
       )}
 
@@ -547,6 +770,8 @@ export default function App() {
           myListingsCount={myListings.length}
           myListings={myListings}
           myEnquiries={enquiries}
+          myHotelBookings={hotelBookings}
+          onUpdateBookingStatus={handleUpdateBookingStatus}
           onDeleteEnquiry={handleDeleteEnquiry}
           onUpdateListing={handleUpdateProperty}
           onDeleteListing={handleDeleteProperty}

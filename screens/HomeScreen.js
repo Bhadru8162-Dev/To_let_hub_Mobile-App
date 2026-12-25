@@ -148,6 +148,7 @@ export default function HomeScreen({
   favorites,
   onToggleFavorite,
   onSelectProperty,
+  onOpenHotels,
   onOpenPostProperty,
   onOpenProfile,
 }) {
@@ -303,6 +304,24 @@ export default function HomeScreen({
                 <Text style={{ color: "#64748B", fontWeight: "800" }}>✕</Text>
               </Pressable>
             )}
+          </View>
+
+          {/* RENTALS / HOTELS SWITCHER */}
+          <View style={styles.modeSwitchRow}>
+            <Pressable style={[styles.modePill, styles.modePillActive]}>
+              <Text style={[styles.modePillText, styles.modePillTextActive]}>
+                🏠 Rentals & PGs
+              </Text>
+            </Pressable>
+            <Pressable
+              onPress={() => onOpenHotels?.()}
+              style={({ hovered }) => [
+                styles.modePill,
+                hovered && { backgroundColor: "rgba(255,255,255,0.22)" },
+              ]}
+            >
+              <Text style={styles.modePillText}>🏨 Hotels & Stays →</Text>
+            </Pressable>
           </View>
         </View>
       </View>
@@ -653,7 +672,7 @@ export default function HomeScreen({
             )}
           </View>
 
-          {/* NEARBY PROPERTIES SECTION (MATCHING LANDING SCREEN) */}
+          {/* NEARBY PROPERTIES SECTION */}
           <View style={{ paddingHorizontal: isMobile ? 16 : 24 }}>
             <View style={[styles.nearby, isDesktop && styles.nearbyDesktop]}>
               <View style={[isDesktop && { flex: 1 }]}>
@@ -696,7 +715,7 @@ export default function HomeScreen({
             </View>
           </View>
 
-          {/* HAVE A PROPERTY TO RENT CTA (MATCHING LANDING SCREEN) */}
+          {/* HAVE A PROPERTY TO RENT CTA */}
           <View style={{ paddingHorizontal: isMobile ? 16 : 24 }}>
             <View style={styles.cta}>
               <Text style={styles.ctaTitle}>Have a Property to Rent?</Text>
@@ -721,7 +740,7 @@ export default function HomeScreen({
           <View style={{ height: 24 }} />
         </View>
 
-        {/* FULL FOOTER (MATCHING LANDING SCREEN) */}
+        {/* FULL FOOTER */}
         <View style={styles.footer}>
           <View
             style={[
@@ -757,6 +776,10 @@ export default function HomeScreen({
                 <Text style={styles.footerColTitle}>For Tenants</Text>
                 {[
                   { label: "Find Properties", action: scrollToTop },
+                  {
+                    label: "Hotels & Short Stays",
+                    action: () => onOpenHotels?.(),
+                  },
                   {
                     label: "Search Nearby",
                     action: () => setCityModalVisible(true),
@@ -935,6 +958,14 @@ export default function HomeScreen({
             </Text>
           </Pressable>
 
+          <Pressable
+            style={styles.navTab}
+            onPress={() => onOpenHotels?.()}
+          >
+            <Text style={styles.navIcon}>🏨</Text>
+            <Text style={styles.navLabel}>Hotels</Text>
+          </Pressable>
+
           <Pressable style={styles.navTab} onPress={onOpenPostProperty}>
             <Text style={styles.navIcon}>＋</Text>
             <Text style={styles.navLabel}>Post</Text>
@@ -1024,7 +1055,7 @@ const styles = StyleSheet.create({
     backgroundColor: "#0F172A",
     paddingHorizontal: 18,
     paddingTop: 12,
-    paddingBottom: 20,
+    paddingBottom: 16,
     borderBottomLeftRadius: 24,
     borderBottomRightRadius: 24,
   },
@@ -1070,6 +1101,31 @@ const styles = StyleSheet.create({
   },
   searchEmoji: { fontSize: 18, color: "#1D4ED8", fontWeight: "900" },
   searchField: { flex: 1, marginLeft: 10, fontSize: 13, color: "#0F172A" },
+
+  modeSwitchRow: {
+    flexDirection: "row",
+    gap: 10,
+    marginTop: 12,
+  },
+  modePill: {
+    flex: 1,
+    paddingVertical: 9,
+    borderRadius: 10,
+    backgroundColor: "rgba(255,255,255,0.12)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  modePillActive: {
+    backgroundColor: "#2563EB",
+  },
+  modePillText: {
+    color: "#E2E8F0",
+    fontSize: 12.5,
+    fontWeight: "800",
+  },
+  modePillTextActive: {
+    color: "#FFFFFF",
+  },
 
   section: { paddingHorizontal: 16, marginTop: 20 },
   sectionHeaderRow: {
@@ -1265,7 +1321,6 @@ const styles = StyleSheet.create({
   contactBtnHover: { backgroundColor: "#0F172A" },
   contactBtnText: { color: "#FFFFFF", fontWeight: "800", fontSize: 13 },
 
-  // NEARBY PROPERTIES (FROM LANDING SCREEN)
   nearby: {
     marginTop: 26,
     backgroundColor: "#EFF6FF",
@@ -1310,7 +1365,6 @@ const styles = StyleSheet.create({
   },
   mapSub: { fontSize: 11.5, color: "#64748B", marginTop: 2 },
 
-  // CTA (FROM LANDING SCREEN)
   cta: {
     marginTop: 22,
     backgroundColor: "#0F172A",
@@ -1343,7 +1397,6 @@ const styles = StyleSheet.create({
   },
   ctaBtnText: { color: "#FFFFFF", fontWeight: "800", fontSize: 12.5 },
 
-  // FOOTER (FROM LANDING SCREEN)
   footer: {
     backgroundColor: "#0F172A",
     marginTop: 10,
@@ -1418,7 +1471,6 @@ const styles = StyleSheet.create({
   legalLinks: { flexDirection: "row", gap: 16 },
   legalLinkText: { color: "#94A3B8", fontSize: 11.5, fontWeight: "600" },
 
-  // BOTTOM NAV BAR
   bottomBar: {
     height: 62,
     backgroundColor: "#FFFFFF",
@@ -1436,7 +1488,6 @@ const styles = StyleSheet.create({
   navLabel: { fontSize: 10, color: "#64748B", fontWeight: "700", marginTop: 2 },
   navLabelActive: { color: "#1D4ED8", fontWeight: "900" },
 
-  // CITY MODAL
   modalBackdrop: {
     flex: 1,
     backgroundColor: "rgba(15, 23, 42, 0.72)",
