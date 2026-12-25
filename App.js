@@ -26,6 +26,7 @@ import PostPropertyScreen from "./screens/PostPropertyScreen";
 import ProfileScreen from "./screens/ProfileScreen";
 import HotelsScreen from "./screens/HotelsScreen";
 import HotelDetailsScreen from "./screens/HotelDetailsScreen";
+import PostHotelScreen from "./screens/PostHotelScreen";
 import SupportScreen from "./screens/SupportScreen";
 
 const starterProperties = [
@@ -626,6 +627,21 @@ export default function App() {
     }
   };
 
+  const handleAddHotel = async (newHotel) => {
+    const hotelPayload = {
+      ...newHotel,
+      ownerId: user?.uid || "guest",
+      createdAt: serverTimestamp(),
+    };
+
+    try {
+      await addDoc(collection(db, "hotels"), hotelPayload);
+    } catch (_) {
+      setHotels((prev) => [{ id: `local-${Date.now()}`, ...newHotel }, ...prev]);
+    }
+    setScreen("hotels");
+  };
+
   const handleAddHotelBooking = async (bookingData) => {
     await addDoc(collection(db, "hotelBookings"), {
       ...bookingData,
@@ -750,6 +766,8 @@ export default function App() {
       {screen === "hotels" && (
         <HotelsScreen
           hotels={hotels}
+          favorites={favorites}
+          onToggleFavorite={handleToggleFavorite}
           onBack={() => setScreen("home")}
           onSelectHotel={(hotel) => {
             setSelectedHotel(hotel);
@@ -757,6 +775,15 @@ export default function App() {
           }}
           onOpenProfile={() => setScreen("profile")}
           onOpenSupport={(tab) => openSupport(tab, "hotels")}
+          onOpenPostHotel={() => setScreen("postHotel")}
+        />
+      )}
+
+      {screen === "postHotel" && (
+        <PostHotelScreen
+          user={user}
+          onBack={() => setScreen("hotels")}
+          onAddHotel={handleAddHotel}
         />
       )}
 

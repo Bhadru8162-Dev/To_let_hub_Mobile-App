@@ -903,7 +903,7 @@ export default function ProfileScreen({
                 onPress={() =>
                   handleInfoPopup(
                     "Help & Support",
-                    "Need assistance? Reach us at support@tolethub.in anytime."
+                    "Need assistance? Reach us at tolethub.verify@gmail.com anytime."
                   )
                 }
                 style={({ hovered }) => [

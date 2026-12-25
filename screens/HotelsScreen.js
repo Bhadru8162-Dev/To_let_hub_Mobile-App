@@ -61,10 +61,13 @@ const CITIES_LIST = [
 
 export default function HotelsScreen({
   hotels = [],
+  favorites = [],
+  onToggleFavorite,
   onBack,
   onSelectHotel,
   onOpenProfile,
   onOpenSupport,
+  onOpenPostHotel,
 }) {
   const { width } = useWindowDimensions();
   const isDesktop = width >= 1024;
@@ -75,7 +78,6 @@ export default function HotelsScreen({
   const [selectedCategory, setSelectedCategory] = useState("All");
   const [selectedAmenities, setSelectedAmenities] = useState([]);
   const [sortBy, setSortBy] = useState("recommended");
-  const [savedHotels, setSavedHotels] = useState([]);
   const [cityModalVisible, setCityModalVisible] = useState(false);
   const [citySearch, setCitySearch] = useState("");
 
@@ -84,12 +86,6 @@ export default function HotelsScreen({
       prev.includes(amenity)
         ? prev.filter((a) => a !== amenity)
         : [...prev, amenity]
-    );
-  };
-
-  const toggleSaveHotel = (id) => {
-    setSavedHotels((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
     );
   };
 
@@ -201,19 +197,33 @@ export default function HotelsScreen({
               <Text style={styles.navPillText}>← Rentals</Text>
             </Pressable>
 
-            <View style={styles.modeBadge}>
-              <Text style={styles.modeBadgeText}>🇮🇳 Pan-India Stays</Text>
-            </View>
+            {(isDesktop || isTablet) && (
+              <View style={styles.modeBadge}>
+                <Text style={styles.modeBadgeText}>🇮🇳 Pan-India Stays</Text>
+              </View>
+            )}
 
-            <Pressable
-              onPress={onOpenProfile}
-              style={({ hovered }) => [
-                styles.navPillBtn,
-                hovered && { backgroundColor: "rgba(255,255,255,0.22)" },
-              ]}
-            >
-              <Text style={styles.navPillText}>Profile</Text>
-            </Pressable>
+            <View style={styles.topNavRight}>
+              <Pressable
+                onPress={onOpenPostHotel}
+                style={({ hovered }) => [
+                  styles.postStayBtn,
+                  hovered && { backgroundColor: "#2563EB" },
+                ]}
+              >
+                <Text style={styles.postStayText}>＋ List Stay</Text>
+              </Pressable>
+
+              <Pressable
+                onPress={onOpenProfile}
+                style={({ hovered }) => [
+                  styles.navPillBtn,
+                  hovered && { backgroundColor: "rgba(255,255,255,0.22)" },
+                ]}
+              >
+                <Text style={styles.navPillText}>Profile</Text>
+              </Pressable>
+            </View>
           </View>
 
           <View style={styles.heroCopy}>
@@ -495,7 +505,7 @@ export default function HotelsScreen({
           ) : (
             <View style={styles.grid}>
               {filteredHotels.map((hotel) => {
-                const isSaved = savedHotels.includes(hotel.id);
+                const isSaved = favorites.includes(hotel.id);
                 const nightly = Number(hotel.pricePerNight || 0);
                 const roomCount = Array.isArray(hotel.roomTypes)
                   ? hotel.roomTypes.length
@@ -528,7 +538,7 @@ export default function HotelsScreen({
                         </View>
 
                         <Pressable
-                          onPress={() => toggleSaveHotel(hotel.id)}
+                          onPress={() => onToggleFavorite?.(hotel.id)}
                           style={styles.heartBtn}
                         >
                           <Text style={styles.heartIcon}>
@@ -697,6 +707,7 @@ export default function HotelsScreen({
               <View style={styles.footerCol}>
                 <Text style={styles.footerColTitle}>Platform</Text>
                 {[
+                  { label: "List Your Hotel / Stay", action: onOpenPostHotel },
                   { label: "Long-Term Rentals & PGs", action: onBack },
                   { label: "Host / Owner Dashboard", action: onOpenProfile },
                   {
@@ -739,7 +750,7 @@ export default function HotelsScreen({
                   </Pressable>
                 ))}
                 <Text style={[styles.footerInfoText, { marginTop: 6 }]}>
-                  📧 support@tolethub.in
+                  📧 tolethub.verify@gmail.com
                 </Text>
                 <Text style={styles.footerInfoText}>
                   🕒 24/7 Booking Assistance
@@ -757,9 +768,15 @@ export default function HotelsScreen({
                 © 2026 ToLetHub Stays. All rights reserved.
               </Text>
               <View style={styles.legalLinks}>
-                <Text style={styles.legalLinkText}>Privacy Policy</Text>
-                <Text style={styles.legalLinkText}>Guest Guidelines</Text>
-                <Text style={styles.legalLinkText}>Terms of Service</Text>
+                <Pressable onPress={() => onOpenSupport?.("legal")}>
+                  <Text style={styles.legalLinkText}>Privacy Policy</Text>
+                </Pressable>
+                <Pressable onPress={() => onOpenSupport?.("legal")}>
+                  <Text style={styles.legalLinkText}>Guest Guidelines</Text>
+                </Pressable>
+                <Pressable onPress={() => onOpenSupport?.("legal")}>
+                  <Text style={styles.legalLinkText}>Terms of Service</Text>
+                </Pressable>
               </View>
             </View>
           </View>
@@ -855,6 +872,18 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
   },
+  topNavRight: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  postStayBtn: {
+    backgroundColor: "#1D4ED8",
+    paddingHorizontal: 13,
+    paddingVertical: 7,
+    borderRadius: 9,
+  },
+  postStayText: { color: "#FFFFFF", fontWeight: "800", fontSize: 12 },
   navPillBtn: {
     backgroundColor: "rgba(255,255,255,0.12)",
     paddingHorizontal: 13,

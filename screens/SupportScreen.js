@@ -19,6 +19,7 @@ const TABS = [
   { key: "faqs", label: "FAQs", icon: "❓" },
   { key: "contact", label: "Contact Us", icon: "📩" },
   { key: "report", label: "Report Listing", icon: "🚩" },
+  { key: "legal", label: "Policies", icon: "📜" },
 ];
 
 const FAQ_ITEMS = [
@@ -122,7 +123,7 @@ export default function SupportScreen({
     } catch (_) {
       setInfoModal({
         title: "Could Not Send",
-        msg: "Something went wrong while sending your message. You can also email us at support@tolethub.in.",
+        msg: "Something went wrong while sending your message. You can also email us at tolethub.verify@gmail.com.",
       });
     } finally {
       setContactSending(false);
@@ -158,7 +159,7 @@ export default function SupportScreen({
     } catch (_) {
       setInfoModal({
         title: "Submission Error",
-        msg: "Could not submit your report right now. Please try again or email support@tolethub.in.",
+        msg: "Could not submit your report right now. Please try again or email tolethub.verify@gmail.com.",
       });
     } finally {
       setReportSending(false);
@@ -166,11 +167,11 @@ export default function SupportScreen({
   };
 
   const openEmailSupport = () => {
-    Linking.openURL("mailto:support@tolethub.in?subject=ToLetHub%20Support").catch(
+    Linking.openURL("mailto:tolethub.verify@gmail.com?subject=ToLetHub%20Support").catch(
       () => {
         setInfoModal({
           title: "Email Support",
-          msg: "Write to us at support@tolethub.in.",
+          msg: "Write to us at tolethub.verify@gmail.com.",
         });
       }
     );
@@ -409,7 +410,7 @@ export default function SupportScreen({
                   <View>
                     <Text style={styles.contactInfoLabel}>Email Support</Text>
                     <Text style={styles.contactInfoValue}>
-                      support@tolethub.in
+                      tolethub.verify@gmail.com
                     </Text>
                   </View>
                 </Pressable>
@@ -516,6 +517,39 @@ export default function SupportScreen({
                   <Text style={styles.primaryBtnText}>Submit Report →</Text>
                 )}
               </Pressable>
+            </View>
+          )}
+
+          {/* TAB 5: LEGAL & POLICIES */}
+          {activeTab === "legal" && (
+            <View style={styles.card}>
+              <Text style={styles.cardTitle}>📜 Privacy Policy & Terms</Text>
+              <Text style={styles.cardSub}>
+                Last updated: December 2026 • ToLetHub Pan-India Marketplace
+              </Text>
+
+              <Text style={styles.legalHeading}>1. Privacy Policy</Text>
+              <Text style={styles.legalBody}>
+                ToLetHub collects only the information needed to connect tenants,
+                hotel guests, and property owners (name, email, phone number,
+                and listing details). Your contact details are never sold to
+                third-party brokers.
+              </Text>
+
+              <Text style={styles.legalHeading}>2. Guest & Tenant Guidelines</Text>
+              <Text style={styles.legalBody}>
+                Always inspect a rental property in person or via a live video
+                call before paying any advance or security deposit. Report
+                suspicious listings using the Report Listing tab.
+              </Text>
+
+              <Text style={styles.legalHeading}>3. Terms of Service</Text>
+              <Text style={styles.legalBody}>
+                ToLetHub acts as a direct discovery platform. Rental agreements,
+                nightly stay payments, and house rules are agreed directly
+                between the owner and the tenant or guest. Owners must post
+                accurate photos, pricing, and availability.
+              </Text>
             </View>
           )}
         </View>
@@ -739,6 +773,20 @@ const styles = StyleSheet.create({
   contactInfoLabel: { fontSize: 11, fontWeight: "700", color: "#64748B" },
   contactInfoValue: { fontSize: 13, fontWeight: "800", color: "#0F172A" },
 
+  // LEGAL
+  legalHeading: {
+    fontSize: 14,
+    fontWeight: "900",
+    color: "#0F172A",
+    marginTop: 14,
+    marginBottom: 4,
+  },
+  legalBody: {
+    fontSize: 12.5,
+    color: "#475569",
+    lineHeight: 19,
+  },
+
   primaryBtn: {
     flex: 1,
     backgroundColor: "#1D4ED8",
@@ -790,4 +838,4 @@ const styles = StyleSheet.create({
     lineHeight: 19,
     marginBottom: 16,
   },
-});
+}); 
