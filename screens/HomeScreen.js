@@ -151,6 +151,7 @@ export default function HomeScreen({
   onOpenHotels,
   onOpenPostProperty,
   onOpenProfile,
+  onOpenSupport,
 }) {
   const { width } = useWindowDimensions();
   const isMobile = width < 768;
@@ -855,19 +856,14 @@ export default function HomeScreen({
               <View style={[styles.footerCol, !isMobile && { flex: 1 }]}>
                 <Text style={styles.footerColTitle}>Support</Text>
                 {[
-                  "Help & Support",
-                  "FAQs",
-                  "Contact Us",
-                  "Report Listing",
-                ].map((label) => (
+                  { label: "Help & Support", tab: "help" },
+                  { label: "FAQs", tab: "faqs" },
+                  { label: "Contact Us", tab: "contact" },
+                  { label: "Report Listing", tab: "report" },
+                ].map((item) => (
                   <Pressable
-                    key={label}
-                    onPress={() =>
-                      Alert.alert(
-                        label,
-                        "Reach our ToLetHub support team at support@tolethub.in."
-                      )
-                    }
+                    key={item.label}
+                    onPress={() => onOpenSupport?.(item.tab)}
                     style={({ hovered }) => [
                       styles.footerLinkWrap,
                       hovered && styles.footerLinkHover,
@@ -880,7 +876,7 @@ export default function HomeScreen({
                           hovered && { color: "#60A5FA" },
                         ]}
                       >
-                        {label}
+                        {item.label}
                       </Text>
                     )}
                   </Pressable>

@@ -58,7 +58,7 @@ const properties = [
   },
 ];
 
-export default function LandingScreen({ onNavigate }) {
+export default function LandingScreen({ onNavigate, onOpenSupport }) {
   const { width } = useWindowDimensions();
   const isMobile = width < 768;
   const isTablet = width >= 768 && width < 1024;
@@ -904,19 +904,14 @@ export default function LandingScreen({ onNavigate }) {
               <View style={[styles.footerCol, !isMobile && { flex: 1 }]}>
                 <Text style={styles.footerColTitle}>Support</Text>
                 {[
-                  "Help & Support",
-                  "FAQs",
-                  "Contact Us",
-                  "Report Listing",
-                ].map((label) => (
+                  { label: "Help & Support", tab: "help" },
+                  { label: "FAQs", tab: "faqs" },
+                  { label: "Contact Us", tab: "contact" },
+                  { label: "Report Listing", tab: "report" },
+                ].map((item) => (
                   <Pressable
-                    key={label}
-                    onPress={() =>
-                      openAuthModal(
-                        label,
-                        "Login or register to connect with our ToLetHub support team."
-                      )
-                    }
+                    key={item.label}
+                    onPress={() => onOpenSupport?.(item.tab)}
                     style={({ hovered }) => [
                       styles.footerLinkWrap,
                       hovered && styles.footerLinkHover,
@@ -929,7 +924,7 @@ export default function LandingScreen({ onNavigate }) {
                           hovered && { color: "#60A5FA" },
                         ]}
                       >
-                        {label}
+                        {item.label}
                       </Text>
                     )}
                   </Pressable>

@@ -64,6 +64,7 @@ export default function HotelsScreen({
   onBack,
   onSelectHotel,
   onOpenProfile,
+  onOpenSupport,
 }) {
   const { width } = useWindowDimensions();
   const isDesktop = width >= 1024;
@@ -720,14 +721,28 @@ export default function HotelsScreen({
               {/* Column 3: Support */}
               <View style={styles.footerCol}>
                 <Text style={styles.footerColTitle}>Support & Contact</Text>
-                <Text style={styles.footerInfoText}>
+                {[
+                  { label: "Help & Support", tab: "help" },
+                  { label: "FAQs", tab: "faqs" },
+                  { label: "Contact Us", tab: "contact" },
+                  { label: "Report Listing", tab: "report" },
+                ].map((item) => (
+                  <Pressable
+                    key={item.label}
+                    onPress={() => onOpenSupport?.(item.tab)}
+                    style={({ hovered }) => [
+                      styles.footerLinkWrap,
+                      hovered && styles.footerLinkHover,
+                    ]}
+                  >
+                    <Text style={styles.footerLink}>{item.label}</Text>
+                  </Pressable>
+                ))}
+                <Text style={[styles.footerInfoText, { marginTop: 6 }]}>
                   📧 support@tolethub.in
                 </Text>
                 <Text style={styles.footerInfoText}>
                   🕒 24/7 Booking Assistance
-                </Text>
-                <Text style={styles.footerInfoText}>
-                  🇮🇳 Hyderabad • Bengaluru • Shillong • Goa & more
                 </Text>
               </View>
             </View>

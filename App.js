@@ -26,6 +26,7 @@ import PostPropertyScreen from "./screens/PostPropertyScreen";
 import ProfileScreen from "./screens/ProfileScreen";
 import HotelsScreen from "./screens/HotelsScreen";
 import HotelDetailsScreen from "./screens/HotelDetailsScreen";
+import SupportScreen from "./screens/SupportScreen";
 
 const starterProperties = [
   {
@@ -378,6 +379,8 @@ export default function App() {
   const [favorites, setFavorites] = useState([]);
   const [selectedProperty, setSelectedProperty] = useState(null);
   const [selectedHotel, setSelectedHotel] = useState(null);
+  const [supportTab, setSupportTab] = useState("help");
+  const [supportBackScreen, setSupportBackScreen] = useState("home");
 
   // Listen to Firebase Auth state
   useEffect(() => {
@@ -642,6 +645,26 @@ export default function App() {
     }
   };
 
+  const openSupport = (tab = "help", fromScreen = "home") => {
+    setSupportTab(tab);
+    setSupportBackScreen(fromScreen);
+    setScreen("support");
+  };
+
+  const handleSubmitTicket = async (ticketData) => {
+    await addDoc(collection(db, "supportTickets"), {
+      ...ticketData,
+      createdAt: serverTimestamp(),
+    });
+  };
+
+  const handleReportListing = async (reportData) => {
+    await addDoc(collection(db, "reports"), {
+      ...reportData,
+      createdAt: serverTimestamp(),
+    });
+  };
+
   const handleLogout = async () => {
     try {
       await signOut(auth);
@@ -675,9 +698,11 @@ export default function App() {
     <SafeAreaProvider>
       {screen === "landing" && (
         <LandingScreen
+          onOpenSupport={(tab) => openSupport(tab, "landing")}
           onNavigate={(target) => {
             if (target === "login") setScreen("login");
             else if (target === "register") setScreen("register");
+            else if (target === "hotels") setScreen("login");
             else if (target === "home") setScreen("home");
           }}
         />
@@ -718,6 +743,7 @@ export default function App() {
           onOpenHotels={() => setScreen("hotels")}
           onOpenPostProperty={() => setScreen("post")}
           onOpenProfile={() => setScreen("profile")}
+          onOpenSupport={(tab) => openSupport(tab, "home")}
         />
       )}
 
@@ -730,6 +756,7 @@ export default function App() {
             setScreen("hotelDetails");
           }}
           onOpenProfile={() => setScreen("profile")}
+          onOpenSupport={(tab) => openSupport(tab, "hotels")}
         />
       )}
 
@@ -778,6 +805,16 @@ export default function App() {
           onBack={() => setScreen("home")}
           onOpenPostProperty={() => setScreen("post")}
           onLogout={handleLogout}
+        />
+      )}
+
+      {screen === "support" && (
+        <SupportScreen
+          initialTab={supportTab}
+          user={user}
+          onBack={() => setScreen(supportBackScreen)}
+          onSubmitTicket={handleSubmitTicket}
+          onReportListing={handleReportListing}
         />
       )}
     </SafeAreaProvider>
