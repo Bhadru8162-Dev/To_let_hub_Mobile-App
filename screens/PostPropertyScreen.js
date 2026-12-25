@@ -166,7 +166,7 @@ export default function PostPropertyScreen({ user, onBack, onAddProperty }) {
       }
 
       const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        mediaTypes: ["images"],
         allowsEditing: true,
         aspect: [16, 9],
         quality: 0.7,
@@ -201,6 +201,9 @@ export default function PostPropertyScreen({ user, onBack, onAddProperty }) {
       return;
     }
 
+    const formattedPhone =
+      phoneDigits.length === 10 ? `+91 ${phoneDigits}` : ownerPhone.trim();
+
     const fullLocation = locality
       .toLowerCase()
       .includes(selectedCityObj.city.toLowerCase())
@@ -229,7 +232,7 @@ export default function PostPropertyScreen({ user, onBack, onAddProperty }) {
         description.trim() ||
         `Well-maintained ${title.trim()} available for ${selectedType} in ${fullLocation}.`,
       ownerName: user?.name || "Property Owner",
-      ownerPhone: ownerPhone.trim(),
+      ownerPhone: formattedPhone,
       featured: true,
       image: activeImage,
     };

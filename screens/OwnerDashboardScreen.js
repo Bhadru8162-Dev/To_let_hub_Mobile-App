@@ -1,71 +1,108 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   View,
   Text,
   StyleSheet,
   ScrollView,
   Pressable,
-  Switch,
   StatusBar,
   Image,
   Modal,
   TextInput,
   Linking,
+  ActivityIndicator,
   useWindowDimensions,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { doc, setDoc, serverTimestamp } from "firebase/firestore";
+import { db } from "../firebaseConfig";
 
-export default function ProfileScreen({
+export default function OwnerDashboardScreen({
   user,
-  savedCount = 0,
-  myListingsCount = 0,
   myListings = [],
+  myHotels = [],
   myEnquiries = [],
   myHotelBookings = [],
   onUpdateBookingStatus,
   onDeleteEnquiry,
   onUpdateListing,
   onDeleteListing,
+  onUpdateHotel,
+  onDeleteHotel,
+  onUpdateProfile,
+  onSwitchToTenant,
   onBack,
   onOpenPostProperty,
+  onOpenPostHotel,
   onLogout,
 }) {
   const { width } = useWindowDimensions();
   const isMobile = width < 768;
   const isDesktop = width >= 980;
 
-  const [accountMode, setAccountMode] = useState("tenant"); // "tenant" | "owner"
-  const [alertsEnabled, setAlertsEnabled] = useState(true);
-  const [whatsappContact, setWhatsappContact] = useState(true);
+  const [currentPhone, setCurrentPhone] = useState(user?.phone || "");
+  const [phoneModalVisible, setPhoneModalVisible] = useState(false);
+  const [phoneInput, setPhoneInput] = useState(user?.phone || "");
+  const [savingPhone, setSavingPhone] = useState(false);
 
-  // Edit Listing Modal State
   const [editingItem, setEditingItem] = useState(null);
   const [editTitle, setEditTitle] = useState("");
   const [editRent, setEditRent] = useState("");
   const [editPhone, setEditPhone] = useState("");
 
-  // Web-safe Modals (replaces Alert.alert)
-  const [infoModal, setInfoModal] = useState(null); // { title, msg }
-  const [deleteTarget, setDeleteTarget] = useState(null); // listing to delete
-  const [deleteEnquiryTarget, setDeleteEnquiryTarget] = useState(null); // enquiry to delete
+  const [editingHotel, setEditingHotel] = useState(null);
+  const [editHotelName, setEditHotelName] = useState("");
+  const [editHotelPrice, setEditHotelPrice] = useState("");
+  const [editHotelPhone, setEditHotelPhone] = useState("");
 
-  const displayName = user?.name || "Explorer";
+  const [infoModal, setInfoModal] = useState(null);
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleteHotelTarget, setDeleteHotelTarget] = useState(null);
+  const [deleteEnquiryTarget, setDeleteEnquiryTarget] = useState(null);
+
+  useEffect(() => {
+    setCurrentPhone(user?.phone || "");
+    setPhoneInput(user?.phone || "");
+  }, [user?.phone]);
+
+  const displayName = user?.name || "Owner";
   const displayEmail = user?.email || "Not provided";
-  const displayPhone = user?.phone || "";
   const initial = displayName[0].toUpperCase();
 
-  const totalListings =
-    myListings.length > 0 ? myListings.length : myListingsCount;
+  const handleSavePhone = async () => {
+    const cleanPhone = phoneInput.replace(/[^0-9]/g, "");
+    if (cleanPhone.length !== 10) {
+      setInfoModal({
+        title: "Invalid Number",
+        msg: "Please enter a valid 10-digit mobile number.",
+      });
+      return;
+    }
 
-  const handleInfoPopup = (title, msg) => {
-    setInfoModal({ title, msg });
-  };
-
-  const openEditModal = (item) => {
-    setEditingItem(item);
-    setEditTitle(item.title || "");
-    setEditRent(String(item.price || ""));
-    setEditPhone(item.ownerPhone || user?.phone || "");
+    setSavingPhone(true);
+    try {
+      if (user?.uid) {
+        await setDoc(
+          doc(db, "users", user.uid),
+          { phone: cleanPhone, updatedAt: serverTimestamp() },
+          { merge: true }
+        );
+      }
+      setCurrentPhone(cleanPhone);
+      onUpdateProfile?.({ phone: cleanPhone });
+      setPhoneModalVisible(false);
+      setInfoModal({
+        title: "Mobile Number Saved",
+        msg: `Your contact number (+91 ${cleanPhone}) has been updated.`,
+      });
+    } catch (_) {
+      setInfoModal({
+        title: "Could Not Save",
+        msg: "Something went wrong while updating your mobile number.",
+      });
+    } finally {
+      setSavingPhone(false);
+    }
   };
 
   const handleSaveEdit = () => {
@@ -78,7 +115,6 @@ export default function ProfileScreen({
       });
       return;
     }
-
     onUpdateListing?.(editingItem.id, {
       title: editTitle.trim(),
       price: numericRent,
@@ -88,92 +124,45 @@ export default function ProfileScreen({
     setEditingItem(null);
   };
 
-  const handleToggleStatus = (item) => {
-    const nextStatus = item.status === "rented" ? "available" : "rented";
-    onUpdateListing?.(item.id, { status: nextStatus });
-  };
-
-  const handleConfirmDelete = (item) => {
-    setDeleteTarget(item);
-  };
-
-  const executeDelete = () => {
-    if (deleteTarget) {
-      onDeleteListing?.(deleteTarget.id);
-      setDeleteTarget(null);
+  const handleSaveHotelEdit = () => {
+    if (!editingHotel) return;
+    const numericPrice =
+      parseInt(editHotelPrice.replace(/[^0-9]/g, ""), 10) || 0;
+    if (!editHotelName.trim() || numericPrice <= 0) {
+      setInfoModal({
+        title: "Invalid Details",
+        msg: "Please enter a valid hotel name and nightly rate (₹).",
+      });
+      return;
     }
-  };
-
-  const executeDeleteEnquiry = () => {
-    if (deleteEnquiryTarget) {
-      onDeleteEnquiry?.(deleteEnquiryTarget.id);
-      setDeleteEnquiryTarget(null);
-    }
+    onUpdateHotel?.(editingHotel.id, {
+      name: editHotelName.trim(),
+      pricePerNight: numericPrice,
+      priceLabel: `₹${numericPrice.toLocaleString("en-IN")}`,
+      ownerPhone: editHotelPhone.trim(),
+    });
+    setEditingHotel(null);
   };
 
   const handleCallNumber = async (phone, label = "Phone") => {
     const digits = (phone || "").replace(/[^0-9]/g, "");
-    if (!digits) {
-      setInfoModal({
-        title: "No Phone Provided",
-        msg: `No contact number was provided for this ${label.toLowerCase()}.`,
-      });
-      return;
-    }
+    if (!digits) return;
     const number = digits.length === 10 ? `91${digits}` : digits;
-    const telUrl = `tel:+${number}`;
     try {
-      const supported = await Linking.canOpenURL(telUrl);
-      if (supported) {
-        await Linking.openURL(telUrl);
-      } else {
-        setInfoModal({ title: label, msg: `Phone: +${number}` });
-      }
+      await Linking.openURL(`tel:+${number}`);
     } catch (_) {
       setInfoModal({ title: label, msg: `Phone: +${number}` });
     }
   };
 
-  const handleWhatsAppTenant = async (enq) => {
-    const digits = (enq.tenantPhone || "").replace(/[^0-9]/g, "");
-    if (!digits) {
-      setInfoModal({
-        title: "No Phone Provided",
-        msg: "This tenant did not leave a WhatsApp number.",
-      });
-      return;
-    }
+  const handleWhatsApp = async (phone, message) => {
+    const digits = (phone || "").replace(/[^0-9]/g, "");
+    if (!digits) return;
     const number = digits.length === 10 ? `91${digits}` : digits;
-    const text = encodeURIComponent(
-      `Hi ${enq.tenantName || "there"}, thanks for your enquiry on ToLetHub about "${enq.propertyTitle}".`
-    );
-    const waUrl = `https://wa.me/${number}?text=${text}`;
     try {
-      await Linking.openURL(waUrl);
-    } catch (_) {
-      setInfoModal({
-        title: "WhatsApp Unavailable",
-        msg: `Message manually on: +${number}`,
-      });
-    }
-  };
-
-  const handleWhatsAppGuest = async (booking) => {
-    const digits = (booking.guestPhone || "").replace(/[^0-9]/g, "");
-    if (!digits) {
-      setInfoModal({
-        title: "No Phone Provided",
-        msg: "This guest did not leave a WhatsApp number.",
-      });
-      return;
-    }
-    const number = digits.length === 10 ? `91${digits}` : digits;
-    const text = encodeURIComponent(
-      `Hi ${booking.guestName || "there"}, regarding your ToLetHub stay request at "${booking.hotelName}" (${booking.checkInDate} to ${booking.checkOutDate}, ${booking.roomType || "Room"}).`
-    );
-    const waUrl = `https://wa.me/${number}?text=${text}`;
-    try {
-      await Linking.openURL(waUrl);
+      await Linking.openURL(
+        `https://wa.me/${number}?text=${encodeURIComponent(message)}`
+      );
     } catch (_) {
       setInfoModal({
         title: "WhatsApp Unavailable",
@@ -194,7 +183,7 @@ export default function ProfileScreen({
 
   return (
     <SafeAreaView style={styles.container}>
-      <StatusBar backgroundColor="#0F172A" barStyle="light-content" />
+      <StatusBar backgroundColor="#064E3B" barStyle="light-content" />
 
       {/* TOP BAR */}
       <View style={styles.topBar}>
@@ -209,13 +198,13 @@ export default function ProfileScreen({
             <Text style={styles.backBtnText}>← Home</Text>
           </Pressable>
 
-          <Text style={styles.headerTitle}>My Account</Text>
+          <Text style={styles.headerTitle}>Owner Dashboard</Text>
 
           <Pressable
             onPress={onOpenPostProperty}
             style={({ hovered }) => [
               styles.topPostBtn,
-              hovered && { backgroundColor: "#2563EB" },
+              hovered && { backgroundColor: "#059669" },
             ]}
           >
             <Text style={styles.topPostText}>
@@ -230,13 +219,12 @@ export default function ProfileScreen({
         showsVerticalScrollIndicator={false}
       >
         <View style={[styles.maxContainer, isDesktop && styles.desktopGrid]}>
-          {/* LEFT COLUMN: IDENTITY + STATS + MODE */}
-          <View style={[isDesktop && { flex: 1.05 }]}>
-            {/* HERO PROFILE CARD */}
+          {/* LEFT COLUMN */}
+          <View style={[isDesktop && { flex: 1 }]}>
             <View style={styles.profileCard}>
               <View style={styles.coverBanner}>
                 <View style={styles.coverBadge}>
-                  <Text style={styles.coverBadgeText}>🇮🇳 ToLetHub Member</Text>
+                  <Text style={styles.coverBadgeText}>🏡 Owner / Host Hub</Text>
                 </View>
               </View>
 
@@ -252,144 +240,147 @@ export default function ProfileScreen({
 
                 <Text style={styles.userName}>{displayName}</Text>
                 <Text style={styles.userEmail}>{displayEmail}</Text>
-                {displayPhone ? (
-                  <Text style={styles.userPhone}>📞 {displayPhone}</Text>
-                ) : null}
 
-                <View
-                  style={[
-                    styles.roleBadge,
-                    accountMode === "owner" && styles.roleBadgeOwner,
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.roleBadgeText,
-                      accountMode === "owner" && { color: "#065F46" },
-                    ]}
+                {currentPhone ? (
+                  <View style={styles.phoneRow}>
+                    <Text style={styles.userPhone}>📞 +91 {currentPhone}</Text>
+                    <Pressable
+                      onPress={() => {
+                        setPhoneInput(currentPhone);
+                        setPhoneModalVisible(true);
+                      }}
+                    >
+                      <Text style={styles.editPhoneLink}>Edit</Text>
+                    </Pressable>
+                  </View>
+                ) : (
+                  <Pressable
+                    onPress={() => {
+                      setPhoneInput("");
+                      setPhoneModalVisible(true);
+                    }}
+                    style={styles.addPhoneBtn}
                   >
-                    {accountMode === "owner"
-                      ? "🏡 Owner Account • Zero Brokerage"
-                      : "🔍 Tenant Account • Verified"}
+                    <Text style={styles.addPhoneBtnText}>
+                      ＋ Add Mobile Number
+                    </Text>
+                  </Pressable>
+                )}
+
+                <View style={styles.roleBadge}>
+                  <Text style={styles.roleBadgeText}>
+                    🏡 Owner Account • Zero Brokerage
                   </Text>
                 </View>
               </View>
             </View>
 
-            {/* STATS ROW */}
+            {/* OWNER STATS */}
             <View style={styles.statsRow}>
-              <Pressable
-                onPress={onBack}
-                style={({ hovered }) => [
-                  styles.statCard,
-                  hovered && styles.statCardHover,
-                ]}
-              >
-                <Text style={styles.statIcon}>❤️</Text>
-                <Text style={styles.statNum}>{savedCount}</Text>
-                <Text style={styles.statLabel}>Saved</Text>
+              <Pressable onPress={onOpenPostProperty} style={styles.statCard}>
+                <Text style={styles.statIcon}>🏠</Text>
+                <Text style={styles.statNum}>{myListings.length}</Text>
+                <Text style={styles.statLabel}>Rentals</Text>
               </Pressable>
+              <Pressable onPress={onOpenPostHotel} style={styles.statCard}>
+                <Text style={styles.statIcon}>🏨</Text>
+                <Text style={styles.statNum}>{myHotels.length}</Text>
+                <Text style={styles.statLabel}>Hotels</Text>
+              </Pressable>
+              <View style={styles.statCard}>
+                <Text style={styles.statIcon}>📩</Text>
+                <Text style={styles.statNum}>{myEnquiries.length}</Text>
+                <Text style={styles.statLabel}>Enquiries</Text>
+              </View>
+              <View style={styles.statCard}>
+                <Text style={styles.statIcon}>🛎️</Text>
+                <Text style={[styles.statNum, { color: "#1D4ED8" }]}>
+                  {myHotelBookings.length}
+                </Text>
+                <Text style={styles.statLabel}>Requests</Text>
+              </View>
+            </View>
+
+            {/* OWNER QUICK ACTIONS */}
+            <View style={styles.sectionCard}>
+              <Text style={styles.sectionHeading}>Quick Actions</Text>
+              <Text style={styles.sectionSub}>
+                Post listings free across any Indian city.
+              </Text>
 
               <Pressable
                 onPress={onOpenPostProperty}
                 style={({ hovered }) => [
-                  styles.statCard,
-                  hovered && styles.statCardHover,
+                  styles.actionRow,
+                  hovered && styles.actionRowHover,
                 ]}
               >
-                <Text style={styles.statIcon}>🏠</Text>
-                <Text style={styles.statNum}>{totalListings}</Text>
-                <Text style={styles.statLabel}>Listings</Text>
+                <View
+                  style={[styles.actionIconBox, { backgroundColor: "#ECFDF5" }]}
+                >
+                  <Text style={{ fontSize: 16 }}>➕</Text>
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.actionTitle}>
+                    Post New Rental Property
+                  </Text>
+                  <Text style={styles.actionSub}>Flats, rooms, PGs & homes</Text>
+                </View>
+                <Text style={styles.actionArrow}>→</Text>
               </Pressable>
 
-              <View style={styles.statCard}>
-                <Text style={styles.statIcon}>📩</Text>
-                <Text style={[styles.statNum, { color: "#10B981" }]}>
-                  {myEnquiries.length}
-                </Text>
-                <Text style={styles.statLabel}>Enquiries</Text>
-              </View>
-
-              <View style={styles.statCard}>
-                <Text style={styles.statIcon}>🏨</Text>
-                <Text style={[styles.statNum, { color: "#2563EB" }]}>
-                  {myHotelBookings.length}
-                </Text>
-                <Text style={styles.statLabel}>Bookings</Text>
-              </View>
-            </View>
-
-            {/* ACCOUNT MODE SWITCHER */}
-            <View style={styles.sectionCard}>
-              <Text style={styles.sectionHeading}>Account Mode</Text>
-              <Text style={styles.sectionSub}>
-                Switch anytime between finding rentals and listing properties.
-              </Text>
-
-              <View
-                style={[
-                  styles.modeRow,
-                  isMobile && { flexDirection: "column" },
+              <Pressable
+                onPress={onOpenPostHotel}
+                style={({ hovered }) => [
+                  styles.actionRow,
+                  { borderBottomWidth: 0 },
+                  hovered && styles.actionRowHover,
                 ]}
               >
-                <Pressable
-                  onPress={() => setAccountMode("tenant")}
-                  style={[
-                    styles.modeCard,
-                    accountMode === "tenant" && styles.modeCardTenantActive,
-                  ]}
+                <View
+                  style={[styles.actionIconBox, { backgroundColor: "#FEF3C7" }]}
                 >
-                  <View style={styles.modeCardTop}>
-                    <Text style={{ fontSize: 18 }}>🔍</Text>
-                    {accountMode === "tenant" && (
-                      <Text style={styles.modeCheckBlue}>✓</Text>
-                    )}
-                  </View>
-                  <Text
-                    style={[
-                      styles.modeTitle,
-                      accountMode === "tenant" && { color: "#1D4ED8" },
-                    ]}
-                  >
-                    Tenant Mode
+                  <Text style={{ fontSize: 16 }}>🏨</Text>
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.actionTitle}>
+                    List a Hotel or Homestay
                   </Text>
-                  <Text style={styles.modeDesc}>
-                    Browse homes, save favorites & contact owners.
+                  <Text style={styles.actionSub}>
+                    Short stays, resorts & dorms
                   </Text>
-                </Pressable>
-
-                <Pressable
-                  onPress={() => setAccountMode("owner")}
-                  style={[
-                    styles.modeCard,
-                    accountMode === "owner" && styles.modeCardOwnerActive,
-                  ]}
-                >
-                  <View style={styles.modeCardTop}>
-                    <Text style={{ fontSize: 18 }}>🏡</Text>
-                    {accountMode === "owner" && (
-                      <Text style={styles.modeCheckGreen}>✓</Text>
-                    )}
-                  </View>
-                  <Text
-                    style={[
-                      styles.modeTitle,
-                      accountMode === "owner" && { color: "#065F46" },
-                    ]}
-                  >
-                    Owner Mode
-                  </Text>
-                  <Text style={styles.modeDesc}>
-                    Post properties free & manage your listings.
-                  </Text>
-                </Pressable>
-              </View>
+                </View>
+                <Text style={styles.actionArrow}>→</Text>
+              </Pressable>
             </View>
+
+            {/* SWITCH BACK TO TENANT */}
+            <Pressable
+              onPress={onSwitchToTenant}
+              style={({ hovered }) => [
+                styles.switchPromoCard,
+                hovered && { borderColor: "#2563EB" },
+              ]}
+            >
+              <View style={styles.switchPromoIcon}>
+                <Text style={{ fontSize: 20 }}>🔍</Text>
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.switchPromoTitle}>
+                  Looking for a home or stay?
+                </Text>
+                <Text style={styles.switchPromoSub}>
+                  Switch to your Tenant Dashboard to track bookings & sent
+                  enquiries.
+                </Text>
+              </View>
+              <Text style={styles.switchPromoArrow}>Open →</Text>
+            </Pressable>
           </View>
 
-          {/* RIGHT COLUMN: MY LISTINGS + ENQUIRIES + HOTEL BOOKINGS + QUICK ACTIONS */}
-          <View style={[isDesktop && { flex: 1.15 }]}>
-            {/* MY LISTINGS MANAGER */}
+          {/* RIGHT COLUMN */}
+          <View style={[isDesktop && { flex: 1.2 }]}>
+            {/* MY POSTED LISTINGS */}
             <View style={styles.sectionCard}>
               <View style={styles.sectionHeaderRow}>
                 <View>
@@ -402,14 +393,16 @@ export default function ProfileScreen({
                   onPress={onOpenPostProperty}
                   style={styles.smallAddBtn}
                 >
-                  <Text style={styles.smallAddBtnText}>＋ New</Text>
+                  <Text style={styles.smallAddBtnText}>＋ Post</Text>
                 </Pressable>
               </View>
 
               {myListings.length === 0 ? (
                 <View style={styles.emptyBox}>
                   <Text style={{ fontSize: 24, marginBottom: 4 }}>🏘️</Text>
-                  <Text style={styles.emptyTitle}>No properties posted yet</Text>
+                  <Text style={styles.emptyTitle}>
+                    No properties posted yet
+                  </Text>
                   <Text style={styles.emptySub}>
                     List your flat, room, or PG for free across India.
                   </Text>
@@ -448,38 +441,46 @@ export default function ProfileScreen({
                           📍 {item.location || item.city} •{" "}
                           {item.priceLabel || `₹${item.price}`} /mo
                         </Text>
-
                         <View style={styles.listingActionsRow}>
                           <Pressable
-                            onPress={() => openEditModal(item)}
+                            onPress={() => {
+                              setEditingItem(item);
+                              setEditTitle(item.title || "");
+                              setEditRent(String(item.price || ""));
+                              setEditPhone(
+                                item.ownerPhone || currentPhone || ""
+                              );
+                            }}
                             style={styles.miniActionBtn}
                           >
                             <Text style={styles.miniActionText}>✏️ Edit</Text>
                           </Pressable>
-
                           <Pressable
-                            onPress={() => handleToggleStatus(item)}
+                            onPress={() =>
+                              onUpdateListing?.(item.id, {
+                                status: isRented ? "available" : "rented",
+                              })
+                            }
                             style={[
                               styles.miniActionBtn,
-                              isRented
-                                ? { backgroundColor: "#ECFDF5" }
-                                : { backgroundColor: "#FEF3C7" },
+                              {
+                                backgroundColor: isRented
+                                  ? "#ECFDF5"
+                                  : "#FEF3C7",
+                              },
                             ]}
                           >
                             <Text
                               style={[
                                 styles.miniActionText,
-                                isRented
-                                  ? { color: "#065F46" }
-                                  : { color: "#92400E" },
+                                { color: isRented ? "#065F46" : "#92400E" },
                               ]}
                             >
                               {isRented ? "✓ Mark Available" : "🔒 Mark Rented"}
                             </Text>
                           </Pressable>
-
                           <Pressable
-                            onPress={() => handleConfirmDelete(item)}
+                            onPress={() => setDeleteTarget(item)}
                             style={[
                               styles.miniActionBtn,
                               { backgroundColor: "#FEF2F2" },
@@ -502,7 +503,136 @@ export default function ProfileScreen({
               )}
             </View>
 
-            {/* RECEIVED ENQUIRIES INBOX */}
+            {/* MY LISTED HOTELS */}
+            <View style={styles.sectionCard}>
+              <View style={styles.sectionHeaderRow}>
+                <View>
+                  <Text style={styles.sectionHeading}>My Listed Hotels</Text>
+                  <Text style={styles.sectionSub}>
+                    Edit nightly rate, mark sold out, or remove stays.
+                  </Text>
+                </View>
+                <Pressable
+                  onPress={onOpenPostHotel}
+                  style={styles.smallAddBtn}
+                >
+                  <Text style={styles.smallAddBtnText}>＋ Add</Text>
+                </Pressable>
+              </View>
+
+              {myHotels.length === 0 ? (
+                <View style={styles.emptyBox}>
+                  <Text style={{ fontSize: 24, marginBottom: 4 }}>🏨</Text>
+                  <Text style={styles.emptyTitle}>No hotels listed yet</Text>
+                  <Text style={styles.emptySub}>
+                    List your hotel, homestay, or resort for free across India.
+                  </Text>
+                </View>
+              ) : (
+                myHotels.map((hotel) => {
+                  const isUnavailable = hotel.status === "unavailable";
+                  return (
+                    <View key={hotel.id} style={styles.listingItem}>
+                      <Image
+                        source={{ uri: hotel.image }}
+                        style={styles.listingThumb}
+                      />
+                      <View style={{ flex: 1 }}>
+                        <View style={styles.listingTopRow}>
+                          <Text style={styles.listingTitle} numberOfLines={1}>
+                            {hotel.name}
+                          </Text>
+                          <View
+                            style={[
+                              styles.statusPill,
+                              isUnavailable && styles.statusPillRented,
+                            ]}
+                          >
+                            <Text
+                              style={[
+                                styles.statusPillText,
+                                isUnavailable && { color: "#991B1B" },
+                              ]}
+                            >
+                              {isUnavailable ? "Sold Out" : "Available"}
+                            </Text>
+                          </View>
+                        </View>
+                        <Text style={styles.listingMeta} numberOfLines={1}>
+                          📍 {hotel.location || hotel.city} •{" "}
+                          {hotel.priceLabel || `₹${hotel.pricePerNight}`} /night
+                        </Text>
+                        <View style={styles.listingActionsRow}>
+                          <Pressable
+                            onPress={() => {
+                              setEditingHotel(hotel);
+                              setEditHotelName(hotel.name || "");
+                              setEditHotelPrice(
+                                String(hotel.pricePerNight || "")
+                              );
+                              setEditHotelPhone(
+                                hotel.ownerPhone || currentPhone || ""
+                              );
+                            }}
+                            style={styles.miniActionBtn}
+                          >
+                            <Text style={styles.miniActionText}>✏️ Edit</Text>
+                          </Pressable>
+                          <Pressable
+                            onPress={() =>
+                              onUpdateHotel?.(hotel.id, {
+                                status: isUnavailable
+                                  ? "available"
+                                  : "unavailable",
+                              })
+                            }
+                            style={[
+                              styles.miniActionBtn,
+                              {
+                                backgroundColor: isUnavailable
+                                  ? "#ECFDF5"
+                                  : "#FEF3C7",
+                              },
+                            ]}
+                          >
+                            <Text
+                              style={[
+                                styles.miniActionText,
+                                {
+                                  color: isUnavailable ? "#065F46" : "#92400E",
+                                },
+                              ]}
+                            >
+                              {isUnavailable
+                                ? "✓ Mark Available"
+                                : "🔒 Mark Sold Out"}
+                            </Text>
+                          </Pressable>
+                          <Pressable
+                            onPress={() => setDeleteHotelTarget(hotel)}
+                            style={[
+                              styles.miniActionBtn,
+                              { backgroundColor: "#FEF2F2" },
+                            ]}
+                          >
+                            <Text
+                              style={[
+                                styles.miniActionText,
+                                { color: "#DC2626" },
+                              ]}
+                            >
+                              🗑️ Delete
+                            </Text>
+                          </Pressable>
+                        </View>
+                      </View>
+                    </View>
+                  );
+                })
+              )}
+            </View>
+
+            {/* RECEIVED ENQUIRIES */}
             <View style={styles.sectionCard}>
               <View style={styles.sectionHeaderRow}>
                 <View>
@@ -528,24 +658,19 @@ export default function ProfileScreen({
                 </View>
               ) : (
                 myEnquiries.map((enq) => (
-                  <View key={enq.id} style={styles.enquiryItem}>
-                    <View style={styles.enquiryTopRow}>
-                      <Text style={styles.enquiryTenant}>
+                  <View key={enq.id} style={styles.itemRow}>
+                    <View style={styles.listingTopRow}>
+                      <Text style={styles.listingTitle}>
                         👤 {enq.tenantName || "Interested Tenant"}
                       </Text>
-                      <Text style={styles.enquiryProperty} numberOfLines={1}>
+                      <Text style={styles.itemPropTag} numberOfLines={1}>
                         {enq.propertyTitle}
                       </Text>
                     </View>
-
                     {enq.tenantPhone ? (
-                      <Text style={styles.enquiryPhone}>
-                        📞 {enq.tenantPhone}
-                      </Text>
+                      <Text style={styles.itemMeta}>📞 {enq.tenantPhone}</Text>
                     ) : null}
-
-                    <Text style={styles.enquiryMessage}>{enq.message}</Text>
-
+                    <Text style={styles.itemMessage}>{enq.message}</Text>
                     <View style={styles.listingActionsRow}>
                       {enq.tenantPhone ? (
                         <>
@@ -567,9 +692,13 @@ export default function ProfileScreen({
                               📞 Call
                             </Text>
                           </Pressable>
-
                           <Pressable
-                            onPress={() => handleWhatsAppTenant(enq)}
+                            onPress={() =>
+                              handleWhatsApp(
+                                enq.tenantPhone,
+                                `Hi ${enq.tenantName || "there"}, thanks for your enquiry on ToLetHub about "${enq.propertyTitle}".`
+                              )
+                            }
                             style={[
                               styles.miniActionBtn,
                               { backgroundColor: "#ECFDF5" },
@@ -586,7 +715,6 @@ export default function ProfileScreen({
                           </Pressable>
                         </>
                       ) : null}
-
                       <Pressable
                         onPress={() => setDeleteEnquiryTarget(enq)}
                         style={[
@@ -606,7 +734,7 @@ export default function ProfileScreen({
               )}
             </View>
 
-            {/* HOTEL BOOKING REQUESTS INBOX */}
+            {/* HOTEL BOOKING REQUESTS */}
             <View style={styles.sectionCard}>
               <View style={styles.sectionHeaderRow}>
                 <View>
@@ -614,15 +742,13 @@ export default function ProfileScreen({
                     Hotel Booking Requests
                   </Text>
                   <Text style={styles.sectionSub}>
-                    Manage check-in requests for your hotels, homestays & resorts.
+                    Confirm or cancel incoming check-in requests.
                   </Text>
                 </View>
                 <View
                   style={[styles.countBadge, { backgroundColor: "#EFF6FF" }]}
                 >
-                  <Text
-                    style={[styles.countBadgeText, { color: "#1D4ED8" }]}
-                  >
+                  <Text style={[styles.countBadgeText, { color: "#1D4ED8" }]}>
                     {myHotelBookings.length}
                   </Text>
                 </View>
@@ -640,9 +766,9 @@ export default function ProfileScreen({
                 myHotelBookings.map((booking) => {
                   const badge = getBookingBadgeStyle(booking.status);
                   return (
-                    <View key={booking.id} style={styles.enquiryItem}>
-                      <View style={styles.enquiryTopRow}>
-                        <Text style={styles.enquiryTenant} numberOfLines={1}>
+                    <View key={booking.id} style={styles.itemRow}>
+                      <View style={styles.listingTopRow}>
+                        <Text style={styles.listingTitle} numberOfLines={1}>
                           🏨 {booking.hotelName || "Hotel Stay"}
                         </Text>
                         <View
@@ -661,75 +787,44 @@ export default function ProfileScreen({
                           </Text>
                         </View>
                       </View>
-
-                      <Text style={styles.enquiryPhone}>
+                      <Text style={styles.itemMeta}>
                         👤 {booking.guestName || "Guest"}
                         {booking.guestPhone ? ` • 📞 ${booking.guestPhone}` : ""}
                       </Text>
-
-                      <Text style={styles.bookingMeta}>
+                      <Text style={styles.itemMeta}>
                         📅 {booking.checkInDate} → {booking.checkOutDate} (
-                        {booking.nights || 1}{" "}
-                        {Number(booking.nights || 1) === 1 ? "night" : "nights"})
+                        {booking.nights || 1} night(s))
                       </Text>
-
-                      <Text style={styles.bookingMeta}>
-                        🛏️ {booking.roomType || "Standard Room"} •{" "}
-                        {booking.guestsCount || 1} Guests •{" "}
-                        {booking.roomsCount || 1} Room(s)
-                      </Text>
-
-                      <Text style={styles.bookingTotal}>
+                      <Text style={styles.itemTotal}>
                         Estimated Total: ₹
                         {Number(booking.estimatedTotal || 0).toLocaleString(
                           "en-IN"
                         )}
                       </Text>
-
                       <View style={styles.listingActionsRow}>
                         {booking.guestPhone ? (
-                          <>
-                            <Pressable
-                              onPress={() =>
-                                handleCallNumber(
-                                  booking.guestPhone,
-                                  "Guest Phone"
-                                )
-                              }
+                          <Pressable
+                            onPress={() =>
+                              handleCallNumber(
+                                booking.guestPhone,
+                                "Guest Phone"
+                              )
+                            }
+                            style={[
+                              styles.miniActionBtn,
+                              { backgroundColor: "#EFF6FF" },
+                            ]}
+                          >
+                            <Text
                               style={[
-                                styles.miniActionBtn,
-                                { backgroundColor: "#EFF6FF" },
+                                styles.miniActionText,
+                                { color: "#1D4ED8" },
                               ]}
                             >
-                              <Text
-                                style={[
-                                  styles.miniActionText,
-                                  { color: "#1D4ED8" },
-                                ]}
-                              >
-                                📞 Call
-                              </Text>
-                            </Pressable>
-
-                            <Pressable
-                              onPress={() => handleWhatsAppGuest(booking)}
-                              style={[
-                                styles.miniActionBtn,
-                                { backgroundColor: "#ECFDF5" },
-                              ]}
-                            >
-                              <Text
-                                style={[
-                                  styles.miniActionText,
-                                  { color: "#065F46" },
-                                ]}
-                              >
-                                💬 WhatsApp
-                              </Text>
-                            </Pressable>
-                          </>
+                              📞 Call
+                            </Text>
+                          </Pressable>
                         ) : null}
-
                         {booking.status !== "confirmed" && (
                           <Pressable
                             onPress={() =>
@@ -750,7 +845,6 @@ export default function ProfileScreen({
                             </Text>
                           </Pressable>
                         )}
-
                         {booking.status !== "cancelled" && (
                           <Pressable
                             onPress={() =>
@@ -778,174 +872,64 @@ export default function ProfileScreen({
               )}
             </View>
 
-            {/* QUICK ACTIONS */}
-            <View style={styles.sectionCard}>
-              <Text style={styles.sectionHeading}>Quick Actions</Text>
-              <Text style={styles.sectionSub}>
-                Jump straight to what you need on ToLetHub.
-              </Text>
-
-              <Pressable
-                onPress={onOpenPostProperty}
-                style={({ hovered }) => [
-                  styles.actionRow,
-                  hovered && styles.actionRowHover,
-                ]}
-              >
-                <View
-                  style={[styles.actionIconBox, { backgroundColor: "#EFF6FF" }]}
-                >
-                  <Text style={{ fontSize: 16 }}>➕</Text>
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.actionTitle}>
-                    Post a New Rental Property
-                  </Text>
-                  <Text style={styles.actionSub}>
-                    Free listing across any Indian city or state
-                  </Text>
-                </View>
-                <Text style={styles.actionArrow}>→</Text>
-              </Pressable>
-
-              <Pressable
-                onPress={onBack}
-                style={({ hovered }) => [
-                  styles.actionRow,
-                  { borderBottomWidth: 0 },
-                  hovered && styles.actionRowHover,
-                ]}
-              >
-                <View
-                  style={[styles.actionIconBox, { backgroundColor: "#ECFDF5" }]}
-                >
-                  <Text style={{ fontSize: 16 }}>🇮🇳</Text>
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.actionTitle}>
-                    Explore Pan-India Rentals
-                  </Text>
-                  <Text style={styles.actionSub}>
-                    Browse flats, rooms, PGs & homes near you
-                  </Text>
-                </View>
-                <Text style={styles.actionArrow}>→</Text>
-              </Pressable>
-            </View>
-
-            {/* PREFERENCES & SETTINGS */}
-            <View style={styles.sectionCard}>
-              <Text style={styles.sectionHeading}>Preferences</Text>
-
-              <View style={styles.toggleRow}>
-                <View style={{ flex: 1, paddingRight: 10 }}>
-                  <Text style={styles.toggleTitle}>Property & Price Alerts</Text>
-                  <Text style={styles.toggleSub}>
-                    Get notified when new rentals match your city
-                  </Text>
-                </View>
-                <Switch
-                  value={alertsEnabled}
-                  onValueChange={setAlertsEnabled}
-                  trackColor={{ false: "#CBD5E1", true: "#93C5FD" }}
-                  thumbColor={alertsEnabled ? "#1D4ED8" : "#F8FAFC"}
-                />
-              </View>
-
-              <View style={[styles.toggleRow, { borderBottomWidth: 0 }]}>
-                <View style={{ flex: 1, paddingRight: 10 }}>
-                  <Text style={styles.toggleTitle}>
-                    Allow WhatsApp Enquiries
-                  </Text>
-                  <Text style={styles.toggleSub}>
-                    Let tenants or owners reach you directly on WhatsApp
-                  </Text>
-                </View>
-                <Switch
-                  value={whatsappContact}
-                  onValueChange={setWhatsappContact}
-                  trackColor={{ false: "#CBD5E1", true: "#86EFAC" }}
-                  thumbColor={whatsappContact ? "#10B981" : "#F8FAFC"}
-                />
-              </View>
-            </View>
-
-            {/* HELP & SUPPORT */}
-            <View style={styles.sectionCard}>
-              <Text style={styles.sectionHeading}>Support & Safety</Text>
-
-              <Pressable
-                onPress={() =>
-                  handleInfoPopup(
-                    "Safety Guidelines",
-                    "Always visit a property or verify via video call before paying any token or advance amount."
-                  )
-                }
-                style={({ hovered }) => [
-                  styles.actionRow,
-                  hovered && styles.actionRowHover,
-                ]}
-              >
-                <View
-                  style={[styles.actionIconBox, { backgroundColor: "#F1F5F9" }]}
-                >
-                  <Text style={{ fontSize: 15 }}>🛡️</Text>
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.actionTitle}>
-                    Safety & Scam Prevention
-                  </Text>
-                </View>
-                <Text style={styles.actionArrow}>→</Text>
-              </Pressable>
-
-              <Pressable
-                onPress={() =>
-                  handleInfoPopup(
-                    "Help & Support",
-                    "Need assistance? Reach us at tolethub.verify@gmail.com anytime."
-                  )
-                }
-                style={({ hovered }) => [
-                  styles.actionRow,
-                  { borderBottomWidth: 0 },
-                  hovered && styles.actionRowHover,
-                ]}
-              >
-                <View
-                  style={[styles.actionIconBox, { backgroundColor: "#F1F5F9" }]}
-                >
-                  <Text style={{ fontSize: 15 }}>💬</Text>
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.actionTitle}>Help & Contact Support</Text>
-                </View>
-                <Text style={styles.actionArrow}>→</Text>
-              </Pressable>
-            </View>
-
-            {/* LOGOUT BUTTON */}
             <Pressable
               onPress={onLogout}
-              style={({ hovered, pressed }) => [
+              style={({ hovered }) => [
                 styles.logoutBtn,
-                hovered && styles.logoutBtnHover,
-                pressed && { transform: [{ scale: 0.99 }] },
+                hovered && { backgroundColor: "#FEE2E2" },
               ]}
             >
               <Text style={styles.logoutBtnText}>Log Out from ToLetHub</Text>
             </Pressable>
-
-            <Text style={styles.versionText}>
-              ToLetHub • Pan-India Rental Marketplace
-            </Text>
           </View>
         </View>
-
         <View style={{ height: 28 }} />
       </ScrollView>
 
-      {/* EDIT LISTING MODAL */}
+      {/* PHONE MODAL */}
+      <Modal
+        visible={phoneModalVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setPhoneModalVisible(false)}
+      >
+        <Pressable
+          style={styles.modalBackdrop}
+          onPress={() => setPhoneModalVisible(false)}
+        >
+          <Pressable style={styles.modalCard} onPress={() => {}}>
+            <Text style={styles.modalTitle}>
+              {currentPhone ? "Update Mobile Number" : "Add Mobile Number"}
+            </Text>
+            <TextInput
+              style={styles.modalInput}
+              value={phoneInput}
+              onChangeText={setPhoneInput}
+              keyboardType="phone-pad"
+              maxLength={10}
+              placeholder="e.g., 9876543210"
+              editable={!savingPhone}
+            />
+            <View style={styles.modalBtnsRow}>
+              <Pressable
+                onPress={() => setPhoneModalVisible(false)}
+                style={styles.modalCancelBtn}
+              >
+                <Text style={styles.modalCancelText}>Cancel</Text>
+              </Pressable>
+              <Pressable onPress={handleSavePhone} style={styles.modalSaveBtn}>
+                {savingPhone ? (
+                  <ActivityIndicator color="#FFFFFF" />
+                ) : (
+                  <Text style={styles.modalSaveText}>Save Number</Text>
+                )}
+              </Pressable>
+            </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
+
+      {/* EDIT RENTAL MODAL */}
       <Modal
         visible={!!editingItem}
         transparent
@@ -958,33 +942,26 @@ export default function ProfileScreen({
         >
           <Pressable style={styles.modalCard} onPress={() => {}}>
             <Text style={styles.modalTitle}>Edit Property Listing</Text>
-
-            <Text style={styles.modalLabel}>Property Title</Text>
+            <Text style={styles.modalLabel}>Title</Text>
             <TextInput
               style={styles.modalInput}
               value={editTitle}
               onChangeText={setEditTitle}
-              placeholder="e.g., Modern 2 BHK Flat"
             />
-
             <Text style={styles.modalLabel}>Monthly Rent (₹)</Text>
             <TextInput
               style={styles.modalInput}
               value={editRent}
               onChangeText={setEditRent}
               keyboardType="numeric"
-              placeholder="e.g., 14000"
             />
-
-            <Text style={styles.modalLabel}>Owner Contact Phone</Text>
+            <Text style={styles.modalLabel}>Contact Phone</Text>
             <TextInput
               style={styles.modalInput}
               value={editPhone}
               onChangeText={setEditPhone}
               keyboardType="phone-pad"
-              placeholder="e.g., +91 98480 12345"
             />
-
             <View style={styles.modalBtnsRow}>
               <Pressable
                 onPress={() => setEditingItem(null)}
@@ -1000,7 +977,58 @@ export default function ProfileScreen({
         </Pressable>
       </Modal>
 
-      {/* DELETE LISTING CONFIRMATION MODAL */}
+      {/* EDIT HOTEL MODAL */}
+      <Modal
+        visible={!!editingHotel}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setEditingHotel(null)}
+      >
+        <Pressable
+          style={styles.modalBackdrop}
+          onPress={() => setEditingHotel(null)}
+        >
+          <Pressable style={styles.modalCard} onPress={() => {}}>
+            <Text style={styles.modalTitle}>Edit Hotel Listing</Text>
+            <Text style={styles.modalLabel}>Hotel Name</Text>
+            <TextInput
+              style={styles.modalInput}
+              value={editHotelName}
+              onChangeText={setEditHotelName}
+            />
+            <Text style={styles.modalLabel}>Price Per Night (₹)</Text>
+            <TextInput
+              style={styles.modalInput}
+              value={editHotelPrice}
+              onChangeText={setEditHotelPrice}
+              keyboardType="numeric"
+            />
+            <Text style={styles.modalLabel}>Contact Phone</Text>
+            <TextInput
+              style={styles.modalInput}
+              value={editHotelPhone}
+              onChangeText={setEditHotelPhone}
+              keyboardType="phone-pad"
+            />
+            <View style={styles.modalBtnsRow}>
+              <Pressable
+                onPress={() => setEditingHotel(null)}
+                style={styles.modalCancelBtn}
+              >
+                <Text style={styles.modalCancelText}>Cancel</Text>
+              </Pressable>
+              <Pressable
+                onPress={handleSaveHotelEdit}
+                style={styles.modalSaveBtn}
+              >
+                <Text style={styles.modalSaveText}>Save Changes</Text>
+              </Pressable>
+            </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
+
+      {/* DELETE MODALS */}
       <Modal
         visible={!!deleteTarget}
         transparent
@@ -1014,13 +1042,8 @@ export default function ProfileScreen({
           <Pressable style={styles.modalCard} onPress={() => {}}>
             <Text style={styles.modalTitle}>Delete Listing</Text>
             <Text style={styles.modalMessage}>
-              Are you sure you want to permanently remove{" "}
-              <Text style={{ fontWeight: "800", color: "#0F172A" }}>
-                "{deleteTarget?.title}"
-              </Text>
-              ?
+              Permanently remove "{deleteTarget?.title}"?
             </Text>
-
             <View style={styles.modalBtnsRow}>
               <Pressable
                 onPress={() => setDeleteTarget(null)}
@@ -1028,7 +1051,13 @@ export default function ProfileScreen({
               >
                 <Text style={styles.modalCancelText}>Cancel</Text>
               </Pressable>
-              <Pressable onPress={executeDelete} style={styles.modalDeleteBtn}>
+              <Pressable
+                onPress={() => {
+                  onDeleteListing?.(deleteTarget.id);
+                  setDeleteTarget(null);
+                }}
+                style={styles.modalDeleteBtn}
+              >
                 <Text style={styles.modalSaveText}>Delete</Text>
               </Pressable>
             </View>
@@ -1036,7 +1065,42 @@ export default function ProfileScreen({
         </Pressable>
       </Modal>
 
-      {/* DELETE ENQUIRY CONFIRMATION MODAL */}
+      <Modal
+        visible={!!deleteHotelTarget}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setDeleteHotelTarget(null)}
+      >
+        <Pressable
+          style={styles.modalBackdrop}
+          onPress={() => setDeleteHotelTarget(null)}
+        >
+          <Pressable style={styles.modalCard} onPress={() => {}}>
+            <Text style={styles.modalTitle}>Delete Hotel</Text>
+            <Text style={styles.modalMessage}>
+              Permanently remove "{deleteHotelTarget?.name}"?
+            </Text>
+            <View style={styles.modalBtnsRow}>
+              <Pressable
+                onPress={() => setDeleteHotelTarget(null)}
+                style={styles.modalCancelBtn}
+              >
+                <Text style={styles.modalCancelText}>Cancel</Text>
+              </Pressable>
+              <Pressable
+                onPress={() => {
+                  onDeleteHotel?.(deleteHotelTarget.id);
+                  setDeleteHotelTarget(null);
+                }}
+                style={styles.modalDeleteBtn}
+              >
+                <Text style={styles.modalSaveText}>Delete</Text>
+              </Pressable>
+            </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
+
       <Modal
         visible={!!deleteEnquiryTarget}
         transparent
@@ -1050,13 +1114,8 @@ export default function ProfileScreen({
           <Pressable style={styles.modalCard} onPress={() => {}}>
             <Text style={styles.modalTitle}>Delete Enquiry</Text>
             <Text style={styles.modalMessage}>
-              Remove this enquiry from{" "}
-              <Text style={{ fontWeight: "800", color: "#0F172A" }}>
-                "{deleteEnquiryTarget?.tenantName || "Tenant"}"
-              </Text>
-              ?
+              Remove this enquiry from "{deleteEnquiryTarget?.tenantName}"?
             </Text>
-
             <View style={styles.modalBtnsRow}>
               <Pressable
                 onPress={() => setDeleteEnquiryTarget(null)}
@@ -1065,7 +1124,10 @@ export default function ProfileScreen({
                 <Text style={styles.modalCancelText}>Cancel</Text>
               </Pressable>
               <Pressable
-                onPress={executeDeleteEnquiry}
+                onPress={() => {
+                  onDeleteEnquiry?.(deleteEnquiryTarget.id);
+                  setDeleteEnquiryTarget(null);
+                }}
                 style={styles.modalDeleteBtn}
               >
                 <Text style={styles.modalSaveText}>Delete</Text>
@@ -1075,7 +1137,6 @@ export default function ProfileScreen({
         </Pressable>
       </Modal>
 
-      {/* INFO MODAL (Safety, Support, & Validation) */}
       <Modal
         visible={!!infoModal}
         transparent
@@ -1105,10 +1166,8 @@ export default function ProfileScreen({
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: "#F1F5F9" },
   maxContainer: { width: "100%", maxWidth: 1120, alignSelf: "center" },
-
-  // TOP BAR
   topBar: {
-    backgroundColor: "#0F172A",
+    backgroundColor: "#064E3B",
     paddingHorizontal: 18,
     paddingVertical: 14,
   },
@@ -1118,7 +1177,7 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
   },
   backBtn: {
-    backgroundColor: "rgba(255,255,255,0.12)",
+    backgroundColor: "rgba(255,255,255,0.14)",
     paddingHorizontal: 12,
     paddingVertical: 7,
     borderRadius: 8,
@@ -1126,17 +1185,14 @@ const styles = StyleSheet.create({
   backBtnText: { color: "#FFFFFF", fontWeight: "700", fontSize: 12 },
   headerTitle: { color: "#FFFFFF", fontSize: 17, fontWeight: "900" },
   topPostBtn: {
-    backgroundColor: "#1D4ED8",
+    backgroundColor: "#10B981",
     paddingHorizontal: 12,
     paddingVertical: 7,
     borderRadius: 8,
   },
   topPostText: { color: "#FFFFFF", fontWeight: "800", fontSize: 12 },
-
   scrollBody: { padding: 18 },
   desktopGrid: { flexDirection: "row", alignItems: "flex-start", gap: 20 },
-
-  // HERO PROFILE CARD
   profileCard: {
     backgroundColor: "#FFFFFF",
     borderRadius: 20,
@@ -1146,31 +1202,24 @@ const styles = StyleSheet.create({
   },
   coverBanner: {
     height: 92,
-    backgroundColor: "#0F172A",
+    backgroundColor: "#064E3B",
     padding: 14,
     alignItems: "flex-end",
   },
   coverBadge: {
-    backgroundColor: "rgba(255,255,255,0.14)",
+    backgroundColor: "rgba(255,255,255,0.16)",
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 20,
   },
-  coverBadgeText: { color: "#E2E8F0", fontSize: 10.5, fontWeight: "700" },
-  profileBody: {
-    alignItems: "center",
-    paddingHorizontal: 20,
-    paddingBottom: 22,
-  },
-  avatarWrap: {
-    marginTop: -42,
-    position: "relative",
-  },
+  coverBadgeText: { color: "#ECFDF5", fontSize: 10.5, fontWeight: "700" },
+  profileBody: { alignItems: "center", paddingHorizontal: 20, paddingBottom: 22 },
+  avatarWrap: { marginTop: -42, position: "relative" },
   avatar: {
     width: 82,
     height: 82,
     borderRadius: 41,
-    backgroundColor: "#1D4ED8",
+    backgroundColor: "#059669",
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 4,
@@ -1191,30 +1240,30 @@ const styles = StyleSheet.create({
     borderColor: "#FFFFFF",
   },
   verifiedDotText: { color: "#FFFFFF", fontSize: 11, fontWeight: "900" },
-  userName: {
-    fontSize: 21,
-    fontWeight: "900",
-    color: "#0F172A",
-    marginTop: 10,
-  },
+  userName: { fontSize: 21, fontWeight: "900", color: "#0F172A", marginTop: 10 },
   userEmail: { fontSize: 13, color: "#64748B", marginTop: 2 },
-  userPhone: { fontSize: 12, color: "#475569", marginTop: 4, fontWeight: "600" },
+  phoneRow: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 6 },
+  userPhone: { fontSize: 12.5, color: "#334155", fontWeight: "700" },
+  editPhoneLink: { fontSize: 12, color: "#059669", fontWeight: "800" },
+  addPhoneBtn: {
+    marginTop: 8,
+    backgroundColor: "#ECFDF5",
+    borderWidth: 1,
+    borderColor: "#A7F3D0",
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 20,
+  },
+  addPhoneBtnText: { color: "#065F46", fontSize: 11.5, fontWeight: "800" },
   roleBadge: {
     marginTop: 12,
-    backgroundColor: "#EFF6FF",
+    backgroundColor: "#ECFDF5",
     paddingHorizontal: 14,
     paddingVertical: 6,
     borderRadius: 20,
   },
-  roleBadgeOwner: { backgroundColor: "#ECFDF5" },
-  roleBadgeText: { fontSize: 12, fontWeight: "800", color: "#1D4ED8" },
-
-  // STATS ROW
-  statsRow: {
-    flexDirection: "row",
-    gap: 8,
-    marginTop: 14,
-  },
+  roleBadgeText: { fontSize: 12, fontWeight: "800", color: "#065F46" },
+  statsRow: { flexDirection: "row", gap: 8, marginTop: 14 },
   statCard: {
     flex: 1,
     backgroundColor: "#FFFFFF",
@@ -1225,9 +1274,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "#E2E8F0",
   },
-  statCardHover: { borderColor: "#2563EB", transform: [{ translateY: -2 }] },
   statIcon: { fontSize: 17, marginBottom: 4 },
-  statNum: { fontSize: 17, fontWeight: "900", color: "#1D4ED8" },
+  statNum: { fontSize: 17, fontWeight: "900", color: "#059669" },
   statLabel: {
     fontSize: 10.5,
     color: "#64748B",
@@ -1235,8 +1283,32 @@ const styles = StyleSheet.create({
     marginTop: 2,
     textAlign: "center",
   },
-
-  // SECTIONS
+  switchPromoCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    backgroundColor: "#EFF6FF",
+    borderRadius: 16,
+    padding: 16,
+    borderWidth: 1.5,
+    borderColor: "#BFDBFE",
+  },
+  switchPromoIcon: {
+    width: 42,
+    height: 42,
+    borderRadius: 12,
+    backgroundColor: "#FFFFFF",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  switchPromoTitle: { fontSize: 13.5, fontWeight: "900", color: "#1D4ED8" },
+  switchPromoSub: {
+    fontSize: 11.5,
+    color: "#1E40AF",
+    marginTop: 2,
+    lineHeight: 16,
+  },
+  switchPromoArrow: { fontSize: 12, fontWeight: "900", color: "#1D4ED8" },
   sectionCard: {
     backgroundColor: "#FFFFFF",
     borderRadius: 18,
@@ -1252,19 +1324,14 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   sectionHeading: { fontSize: 16, fontWeight: "900", color: "#0F172A" },
-  sectionSub: {
-    fontSize: 12,
-    color: "#64748B",
-    marginTop: 2,
-    marginBottom: 12,
-  },
+  sectionSub: { fontSize: 12, color: "#64748B", marginTop: 2, marginBottom: 12 },
   smallAddBtn: {
-    backgroundColor: "#EFF6FF",
+    backgroundColor: "#ECFDF5",
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 8,
   },
-  smallAddBtnText: { color: "#1D4ED8", fontSize: 11.5, fontWeight: "800" },
+  smallAddBtnText: { color: "#065F46", fontSize: 11.5, fontWeight: "800" },
   countBadge: {
     backgroundColor: "#ECFDF5",
     paddingHorizontal: 10,
@@ -1272,8 +1339,6 @@ const styles = StyleSheet.create({
     borderRadius: 12,
   },
   countBadgeText: { color: "#065F46", fontSize: 12, fontWeight: "900" },
-
-  // MY LISTINGS
   emptyBox: {
     backgroundColor: "#F8FAFC",
     borderRadius: 12,
@@ -1283,12 +1348,7 @@ const styles = StyleSheet.create({
     borderColor: "#E2E8F0",
   },
   emptyTitle: { fontSize: 13.5, fontWeight: "800", color: "#0F172A" },
-  emptySub: {
-    fontSize: 11.5,
-    color: "#64748B",
-    marginTop: 2,
-    textAlign: "center",
-  },
+  emptySub: { fontSize: 11.5, color: "#64748B", marginTop: 2, textAlign: "center" },
   listingItem: {
     flexDirection: "row",
     gap: 12,
@@ -1308,12 +1368,7 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     gap: 6,
   },
-  listingTitle: {
-    fontSize: 13.5,
-    fontWeight: "800",
-    color: "#0F172A",
-    flex: 1,
-  },
+  listingTitle: { fontSize: 13.5, fontWeight: "800", color: "#0F172A", flex: 1 },
   statusPill: {
     backgroundColor: "#ECFDF5",
     paddingHorizontal: 7,
@@ -1323,12 +1378,7 @@ const styles = StyleSheet.create({
   statusPillRented: { backgroundColor: "#FEE2E2" },
   statusPillText: { fontSize: 10, fontWeight: "800", color: "#065F46" },
   listingMeta: { fontSize: 11.5, color: "#64748B", marginTop: 2 },
-  listingActionsRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 6,
-    marginTop: 8,
-  },
+  listingActionsRow: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 8 },
   miniActionBtn: {
     backgroundColor: "#F1F5F9",
     paddingHorizontal: 8,
@@ -1336,80 +1386,20 @@ const styles = StyleSheet.create({
     borderRadius: 7,
   },
   miniActionText: { fontSize: 11, fontWeight: "700", color: "#0F172A" },
-
-  // ENQUIRIES & HOTEL BOOKINGS
-  enquiryItem: {
+  itemRow: {
     paddingVertical: 12,
     borderTopWidth: 1,
     borderTopColor: "#F1F5F9",
   },
-  enquiryTopRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    gap: 8,
-  },
-  enquiryTenant: { fontSize: 13.5, fontWeight: "800", color: "#0F172A", flex: 1 },
-  enquiryProperty: {
+  itemPropTag: {
     fontSize: 11,
     fontWeight: "700",
     color: "#1D4ED8",
     maxWidth: "50%",
   },
-  enquiryPhone: {
-    fontSize: 11.5,
-    color: "#475569",
-    fontWeight: "600",
-    marginTop: 3,
-  },
-  enquiryMessage: {
-    fontSize: 12.5,
-    color: "#334155",
-    lineHeight: 18,
-    marginTop: 5,
-  },
-  bookingMeta: {
-    fontSize: 12,
-    color: "#334155",
-    marginTop: 3,
-    fontWeight: "600",
-  },
-  bookingTotal: {
-    fontSize: 12.5,
-    color: "#1D4ED8",
-    fontWeight: "900",
-    marginTop: 4,
-  },
-
-  // ACCOUNT MODE
-  modeRow: { flexDirection: "row", gap: 10 },
-  modeCard: {
-    flex: 1,
-    backgroundColor: "#F8FAFC",
-    borderRadius: 14,
-    padding: 14,
-    borderWidth: 1.5,
-    borderColor: "#CBD5E1",
-  },
-  modeCardTenantActive: { backgroundColor: "#EFF6FF", borderColor: "#2563EB" },
-  modeCardOwnerActive: { backgroundColor: "#ECFDF5", borderColor: "#10B981" },
-  modeCardTop: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: 6,
-  },
-  modeCheckBlue: { color: "#1D4ED8", fontWeight: "900", fontSize: 14 },
-  modeCheckGreen: { color: "#10B981", fontWeight: "900", fontSize: 14 },
-  modeTitle: { fontSize: 14, fontWeight: "900", color: "#0F172A" },
-  modeDesc: {
-    fontSize: 11.5,
-    color: "#64748B",
-    marginTop: 3,
-    lineHeight: 16,
-  },
-
-  // QUICK ACTIONS
+  itemMeta: { fontSize: 12, color: "#334155", marginTop: 3, fontWeight: "600" },
+  itemTotal: { fontSize: 12.5, color: "#1D4ED8", fontWeight: "900", marginTop: 4 },
+  itemMessage: { fontSize: 12.5, color: "#334155", lineHeight: 18, marginTop: 5 },
   actionRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -1430,23 +1420,9 @@ const styles = StyleSheet.create({
   },
   actionTitle: { fontSize: 13.5, fontWeight: "800", color: "#0F172A" },
   actionSub: { fontSize: 11.5, color: "#64748B", marginTop: 1 },
-  actionArrow: { fontSize: 16, fontWeight: "800", color: "#2563EB" },
-
-  // PREFERENCES
-  toggleRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: "#F1F5F9",
-  },
-  toggleTitle: { fontSize: 13.5, fontWeight: "800", color: "#0F172A" },
-  toggleSub: { fontSize: 11.5, color: "#64748B", marginTop: 2 },
-
-  // LOGOUT
+  actionArrow: { fontSize: 16, fontWeight: "800", color: "#059669" },
   logoutBtn: {
-    marginTop: 16,
+    marginTop: 14,
     backgroundColor: "#FEF2F2",
     borderWidth: 1.5,
     borderColor: "#FECACA",
@@ -1454,17 +1430,7 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     alignItems: "center",
   },
-  logoutBtnHover: { backgroundColor: "#FEE2E2", borderColor: "#FCA5A5" },
   logoutBtnText: { color: "#DC2626", fontSize: 14, fontWeight: "900" },
-  versionText: {
-    textAlign: "center",
-    fontSize: 11,
-    color: "#94A3B8",
-    marginTop: 12,
-    fontWeight: "600",
-  },
-
-  // MODALS
   modalBackdrop: {
     flex: 1,
     backgroundColor: "rgba(15,23,42,0.7)",
@@ -1479,25 +1445,9 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     padding: 20,
   },
-  modalTitle: {
-    fontSize: 17,
-    fontWeight: "900",
-    color: "#0F172A",
-    marginBottom: 10,
-  },
-  modalMessage: {
-    fontSize: 13.5,
-    color: "#475569",
-    lineHeight: 20,
-    marginBottom: 18,
-  },
-  modalLabel: {
-    fontSize: 12,
-    fontWeight: "700",
-    color: "#334155",
-    marginTop: 10,
-    marginBottom: 4,
-  },
+  modalTitle: { fontSize: 17, fontWeight: "900", color: "#0F172A", marginBottom: 8 },
+  modalMessage: { fontSize: 13.5, color: "#475569", lineHeight: 20, marginBottom: 14 },
+  modalLabel: { fontSize: 12, fontWeight: "700", color: "#334155", marginTop: 10, marginBottom: 4 },
   modalInput: {
     backgroundColor: "#F8FAFC",
     borderWidth: 1,
@@ -1508,11 +1458,7 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: "#0F172A",
   },
-  modalBtnsRow: {
-    flexDirection: "row",
-    gap: 10,
-    marginTop: 18,
-  },
+  modalBtnsRow: { flexDirection: "row", gap: 10, marginTop: 16 },
   modalCancelBtn: {
     flex: 1,
     backgroundColor: "#F1F5F9",
@@ -1523,7 +1469,7 @@ const styles = StyleSheet.create({
   modalCancelText: { fontSize: 13, fontWeight: "800", color: "#475569" },
   modalSaveBtn: {
     flex: 1,
-    backgroundColor: "#1D4ED8",
+    backgroundColor: "#059669",
     paddingVertical: 12,
     borderRadius: 10,
     alignItems: "center",

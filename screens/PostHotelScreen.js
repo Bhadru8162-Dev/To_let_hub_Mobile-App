@@ -93,6 +93,7 @@ export default function PostHotelScreen({ user, onBack, onAddHotel }) {
 
   const handleSubmit = async () => {
     const numericPrice = parseInt(pricePerNight.replace(/[^0-9]/g, ""), 10) || 0;
+    const cleanPhone = ownerPhone.replace(/[^0-9]/g, "");
 
     if (!name.trim() || !city.trim() || numericPrice <= 0) {
       setInfoModal({
@@ -101,6 +102,17 @@ export default function PostHotelScreen({ user, onBack, onAddHotel }) {
       });
       return;
     }
+
+    if (cleanPhone.length < 10) {
+      setInfoModal({
+        title: "Contact Number Required",
+        msg: "Please enter a valid 10-digit phone or WhatsApp number so guests can reach you directly.",
+      });
+      return;
+    }
+
+    const formattedPhone =
+      cleanPhone.length === 10 ? `+91 ${cleanPhone}` : ownerPhone.trim();
 
     const parsedRoomTypes = roomTypesInput
       .split(",")
@@ -124,7 +136,7 @@ export default function PostHotelScreen({ user, onBack, onAddHotel }) {
       checkOutTime: checkOutTime.trim() || "11:00 AM",
       rating: 4.5,
       ownerName: ownerName.trim() || user?.name || "Property Manager",
-      ownerPhone: ownerPhone.trim(),
+      ownerPhone: formattedPhone,
       ownerId: user?.uid || "guest",
       status: "available",
       image: imageUri.trim() || FALLBACK_HOTEL_IMAGE,
@@ -356,7 +368,7 @@ export default function PostHotelScreen({ user, onBack, onAddHotel }) {
                   />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.label}>Phone / WhatsApp</Text>
+                  <Text style={styles.label}>Phone / WhatsApp *</Text>
                   <TextInput
                     style={styles.input}
                     value={ownerPhone}

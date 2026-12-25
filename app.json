@@ -1,23 +1,34 @@
 {
   "expo": {
-    "name": "To_let_hub_Mobile-App",
-    "slug": "To_let_hub_Mobile-App",
+    "name": "ToLetHub",
+    "slug": "tolethub",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
+    "splash": {
+      "backgroundColor": "#070A0F",
+      "resizeMode": "contain"
+    },
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.taviq.tolethub"
     },
     "android": {
+      "package": "com.taviq.tolethub",
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#0F172A",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       }
     },
     "web": {
+      "name": "ToLetHub – Pan-India Rentals & Short Stays",
+      "shortName": "ToLetHub",
+      "description": "Find verified flats, rooms, PGs, hotels, homestays, and resorts across India with zero brokerage and direct owner contact.",
+      "themeColor": "#0F172A",
+      "backgroundColor": "#070A0F",
       "favicon": "./assets/favicon.png"
     }
   }

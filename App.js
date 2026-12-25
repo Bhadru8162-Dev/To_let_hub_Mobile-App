@@ -23,7 +23,8 @@ import RegisterScreen from "./screens/RegisterScreen";
 import HomeScreen from "./screens/HomeScreen";
 import PropertyDetailsScreen from "./screens/PropertyDetailsScreen";
 import PostPropertyScreen from "./screens/PostPropertyScreen";
-import ProfileScreen from "./screens/ProfileScreen";
+import TenantDashboardScreen from "./screens/TenantDashboardScreen";
+import OwnerDashboardScreen from "./screens/OwnerDashboardScreen";
 import HotelsScreen from "./screens/HotelsScreen";
 import HotelDetailsScreen from "./screens/HotelDetailsScreen";
 import PostHotelScreen from "./screens/PostHotelScreen";
@@ -376,7 +377,9 @@ export default function App() {
   const [properties, setProperties] = useState(starterProperties);
   const [hotels, setHotels] = useState(starterHotels);
   const [enquiries, setEnquiries] = useState([]);
+  const [mySentEnquiries, setMySentEnquiries] = useState([]);
   const [hotelBookings, setHotelBookings] = useState([]);
+  const [mySentBookings, setMySentBookings] = useState([]);
   const [favorites, setFavorites] = useState([]);
   const [selectedProperty, setSelectedProperty] = useState(null);
   const [selectedHotel, setSelectedHotel] = useState(null);
@@ -403,7 +406,9 @@ export default function App() {
       } else {
         setUser(null);
         setEnquiries([]);
+        setMySentEnquiries([]);
         setHotelBookings([]);
+        setMySentBookings([]);
         setFavorites([]);
       }
       setAuthLoading(false);
@@ -480,20 +485,48 @@ export default function App() {
             id: docSnap.id,
             ...docSnap.data(),
           }));
-          list.sort((a, b) => {
-            const ta = a.createdAt?.seconds || 0;
-            const tb = b.createdAt?.seconds || 0;
-            return tb - ta;
-          });
+          list.sort(
+            (a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0)
+          );
           setEnquiries(list);
         },
-        () => {
-          setEnquiries([]);
-        }
+        () => setEnquiries([])
       );
       return () => unsubscribe();
     } catch (_) {
       setEnquiries([]);
+    }
+  }, [user?.uid]);
+
+  // Listen to enquiries sent BY the logged-in tenant
+  useEffect(() => {
+    if (!user?.uid) {
+      setMySentEnquiries([]);
+      return;
+    }
+
+    try {
+      const q = query(
+        collection(db, "enquiries"),
+        where("tenantId", "==", user.uid)
+      );
+      const unsubscribe = onSnapshot(
+        q,
+        (snapshot) => {
+          const list = snapshot.docs.map((docSnap) => ({
+            id: docSnap.id,
+            ...docSnap.data(),
+          }));
+          list.sort(
+            (a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0)
+          );
+          setMySentEnquiries(list);
+        },
+        () => setMySentEnquiries([])
+      );
+      return () => unsubscribe();
+    } catch (_) {
+      setMySentEnquiries([]);
     }
   }, [user?.uid]);
 
@@ -516,16 +549,12 @@ export default function App() {
             id: docSnap.id,
             ...docSnap.data(),
           }));
-          list.sort((a, b) => {
-            const ta = a.createdAt?.seconds || 0;
-            const tb = b.createdAt?.seconds || 0;
-            return tb - ta;
-          });
+          list.sort(
+            (a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0)
+          );
           setHotelBookings(list);
         },
-        () => {
-          setHotelBookings([]);
-        }
+        () => setHotelBookings([])
       );
       return () => unsubscribe();
     } catch (_) {
@@ -533,7 +562,39 @@ export default function App() {
     }
   }, [user?.uid]);
 
-  // Listen to persistent favorites under users/{uid}
+  // Listen to hotel bookings sent BY the logged-in guest
+  useEffect(() => {
+    if (!user?.uid) {
+      setMySentBookings([]);
+      return;
+    }
+
+    try {
+      const q = query(
+        collection(db, "hotelBookings"),
+        where("guestId", "==", user.uid)
+      );
+      const unsubscribe = onSnapshot(
+        q,
+        (snapshot) => {
+          const list = snapshot.docs.map((docSnap) => ({
+            id: docSnap.id,
+            ...docSnap.data(),
+          }));
+          list.sort(
+            (a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0)
+          );
+          setMySentBookings(list);
+        },
+        () => setMySentBookings([])
+      );
+      return () => unsubscribe();
+    } catch (_) {
+      setMySentBookings([]);
+    }
+  }, [user?.uid]);
+
+  // Listen to persistent favorites & phone under users/{uid}
   useEffect(() => {
     if (!user?.uid) {
       setFavorites([]);
@@ -549,6 +610,13 @@ export default function App() {
             const data = docSnap.data();
             if (Array.isArray(data.favorites)) {
               setFavorites(data.favorites);
+            }
+            if (data.phone) {
+              setUser((prev) =>
+                prev && prev.phone !== data.phone
+                  ? { ...prev, phone: data.phone }
+                  : prev
+              );
             }
           }
         },
@@ -615,6 +683,7 @@ export default function App() {
   const handleSendEnquiry = async (enquiryData) => {
     await addDoc(collection(db, "enquiries"), {
       ...enquiryData,
+      tenantId: user?.uid || "guest",
       createdAt: serverTimestamp(),
     });
   };
@@ -640,6 +709,24 @@ export default function App() {
       setHotels((prev) => [{ id: `local-${Date.now()}`, ...newHotel }, ...prev]);
     }
     setScreen("hotels");
+  };
+
+  const handleUpdateHotel = async (hotelId, updates) => {
+    try {
+      await updateDoc(doc(db, "hotels", hotelId), updates);
+    } catch (_) {
+      setHotels((prev) =>
+        prev.map((h) => (h.id === hotelId ? { ...h, ...updates } : h))
+      );
+    }
+  };
+
+  const handleDeleteHotel = async (hotelId) => {
+    try {
+      await deleteDoc(doc(db, "hotels", hotelId));
+    } catch (_) {
+      setHotels((prev) => prev.filter((h) => h.id !== hotelId));
+    }
   };
 
   const handleAddHotelBooking = async (bookingData) => {
@@ -688,7 +775,9 @@ export default function App() {
     setUser(null);
     setFavorites([]);
     setEnquiries([]);
+    setMySentEnquiries([]);
     setHotelBookings([]);
+    setMySentBookings([]);
     setSelectedProperty(null);
     setSelectedHotel(null);
     setScreen("landing");
@@ -708,6 +797,12 @@ export default function App() {
     (p) =>
       (user?.uid && p.ownerId === user.uid) ||
       (user?.name && p.ownerName === user.name)
+  );
+
+  const myHotels = hotels.filter(
+    (h) =>
+      (user?.uid && h.ownerId === user.uid) ||
+      (user?.name && h.ownerName === user.name)
   );
 
   return (
@@ -817,20 +912,42 @@ export default function App() {
         />
       )}
 
-      {screen === "profile" && (
-        <ProfileScreen
+      {(screen === "profile" || screen === "tenantDashboard") && (
+        <TenantDashboardScreen
           user={user}
           savedCount={favorites.length}
-          myListingsCount={myListings.length}
+          mySentEnquiries={mySentEnquiries}
+          mySentBookings={mySentBookings}
+          onUpdateProfile={(updates) =>
+            setUser((prev) => (prev ? { ...prev, ...updates } : prev))
+          }
+          onSwitchToOwner={() => setScreen("ownerDashboard")}
+          onBack={() => setScreen("home")}
+          onOpenHotels={() => setScreen("hotels")}
+          onLogout={handleLogout}
+        />
+      )}
+
+      {screen === "ownerDashboard" && (
+        <OwnerDashboardScreen
+          user={user}
           myListings={myListings}
+          myHotels={myHotels}
           myEnquiries={enquiries}
           myHotelBookings={hotelBookings}
           onUpdateBookingStatus={handleUpdateBookingStatus}
           onDeleteEnquiry={handleDeleteEnquiry}
           onUpdateListing={handleUpdateProperty}
           onDeleteListing={handleDeleteProperty}
+          onUpdateHotel={handleUpdateHotel}
+          onDeleteHotel={handleDeleteHotel}
+          onUpdateProfile={(updates) =>
+            setUser((prev) => (prev ? { ...prev, ...updates } : prev))
+          }
+          onSwitchToTenant={() => setScreen("tenantDashboard")}
           onBack={() => setScreen("home")}
           onOpenPostProperty={() => setScreen("post")}
+          onOpenPostHotel={() => setScreen("postHotel")}
           onLogout={handleLogout}
         />
       )}

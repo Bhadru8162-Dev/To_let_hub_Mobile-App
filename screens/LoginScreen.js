@@ -8,6 +8,7 @@ import {
   ActivityIndicator,
   ScrollView,
   StatusBar,
+  Image,
   useWindowDimensions,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -18,14 +19,16 @@ import {
 import { doc, getDoc } from "firebase/firestore";
 import { auth, db } from "../firebaseConfig";
 
+const HERO_IMAGE =
+  "https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?w=1200";
+
 export default function LoginScreen({
   onBack,
   onGoToRegister,
   onLoginSuccess,
 }) {
   const { width } = useWindowDimensions();
-  const isSmallMobile = width < 420;
-  const isTabletOrDesktop = width >= 768;
+  const isDesktop = width >= 900;
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -34,6 +37,10 @@ export default function LoginScreen({
   const [forgotMode, setForgotMode] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
   const [successMsg, setSuccessMsg] = useState("");
+  const [focusedField, setFocusedField] = useState(null);
+
+  const isEmailValid = email.includes("@") && email.includes(".");
+  const isPasswordValid = password.length >= 6;
 
   const handleLogin = async () => {
     setErrorMsg("");
@@ -122,339 +129,603 @@ export default function LoginScreen({
 
   return (
     <SafeAreaView style={styles.container}>
-      <StatusBar backgroundColor="#0B1120" barStyle="light-content" />
+      <StatusBar backgroundColor="#070A0F" barStyle="light-content" />
 
-      <ScrollView
-        contentContainerStyle={[
-          styles.scrollCenter,
-          { padding: isSmallMobile ? 14 : isTabletOrDesktop ? 32 : 20 },
-        ]}
-        showsVerticalScrollIndicator={false}
-      >
-        <View
-          style={[
-            styles.authCard,
-            {
-              padding: isSmallMobile ? 20 : isTabletOrDesktop ? 32 : 26,
-              maxWidth: isTabletOrDesktop ? 460 : 440,
-            },
-          ]}
-        >
-          {/* TOP BACK & BRAND */}
-          <View style={styles.topRow}>
-            <Pressable
-              onPress={() => onBack?.()}
-              style={({ hovered }) => [
-                styles.backPill,
-                hovered && { backgroundColor: "#E2E8F0" },
-              ]}
-            >
-              <Text style={styles.backText}>← Home</Text>
-            </Pressable>
-
-            <View style={styles.brandChip}>
-              <Text style={styles.brandChipText}>🏠 ToLetHub</Text>
-            </View>
-          </View>
-
-          {!forgotMode ? (
-            <>
-              <Text style={[styles.title, isSmallMobile && { fontSize: 23 }]}>
-                Welcome Back
-              </Text>
-              <Text style={styles.subtitle}>
-                Sign in to access Hyderabad rentals, saved homes, and owner
-                tools.
-              </Text>
-
-              {errorMsg ? (
-                <View style={styles.errorBanner}>
-                  <Text style={styles.errorBannerText}>⚠️ {errorMsg}</Text>
+      <View style={[styles.outerWrap, isDesktop && styles.outerWrapDesktop]}>
+        <View style={[styles.shell, isDesktop && styles.shellDesktop]}>
+          {/* LEFT HERO VISUAL PANEL (Desktop & Tablet) */}
+          {isDesktop && (
+            <View style={styles.heroPanel}>
+              <Image source={{ uri: HERO_IMAGE }} style={styles.heroImg} />
+              <View style={styles.heroOverlay}>
+                <View style={styles.heroTopRow}>
+                  <Pressable onPress={() => onBack?.()} style={styles.heroBrand}>
+                    <View style={styles.heroLogoOrb}>
+                      <Text style={{ fontSize: 15 }}>🏠</Text>
+                    </View>
+                    <Text style={styles.heroBrandText}>ToLetHub</Text>
+                  </Pressable>
+                  <View style={styles.livePill}>
+                    <View style={styles.liveDot} />
+                    <Text style={styles.livePillText}>18+ Cities Live</Text>
+                  </View>
                 </View>
-              ) : null}
 
-              <Text style={styles.label}>Email Address</Text>
-              <TextInput
-                style={styles.input}
-                placeholder="example@email.com"
-                placeholderTextColor="#94A3B8"
-                keyboardType="email-address"
-                autoCapitalize="none"
-                value={email}
-                onChangeText={setEmail}
-                editable={!loading}
-              />
+                <View style={styles.heroBottom}>
+                  <Text style={styles.heroQuote}>
+                    Find your next home or verified stay—with zero brokerage.
+                  </Text>
+                  <Text style={styles.heroSubQuote}>
+                    Connect directly with property owners across Hyderabad,
+                    Bengaluru, Shillong, Goa, and more.
+                  </Text>
 
-              <View style={styles.passwordLabelRow}>
-                <Text style={styles.labelNoMargin}>Password</Text>
+                  {/* FLOATING TRUST CARDS (Reference 2 inspired) */}
+                  <View style={styles.floatingStatsRow}>
+                    <View style={styles.floatingStatCard}>
+                      <Text style={styles.floatingStatVal}>₹0</Text>
+                      <Text style={styles.floatingStatLabel}>Brokerage Fee</Text>
+                    </View>
+                    <View style={styles.floatingStatCard}>
+                      <Text style={styles.floatingStatVal}>100%</Text>
+                      <Text style={styles.floatingStatLabel}>Direct Owners</Text>
+                    </View>
+                    <View style={styles.floatingStatCard}>
+                      <Text style={styles.floatingStatVal}>24/7</Text>
+                      <Text style={styles.floatingStatLabel}>WhatsApp Chat</Text>
+                    </View>
+                  </View>
+                </View>
+              </View>
+            </View>
+          )}
+
+          {/* RIGHT FORM PANEL (Reference 1 & 2 Dark UI) */}
+          <ScrollView
+            contentContainerStyle={[
+              styles.formPanel,
+              !isDesktop && styles.formPanelMobile,
+            ]}
+            showsVerticalScrollIndicator={false}
+          >
+            {/* TOP NAV */}
+            <View style={styles.topRow}>
+              <Pressable
+                onPress={() => onBack?.()}
+                style={({ hovered }) => [
+                  styles.backPill,
+                  hovered && { backgroundColor: "#1E293B" },
+                ]}
+              >
+                <Text style={styles.backText}>← Home</Text>
+              </Pressable>
+
+              {!isDesktop && (
+                <View style={styles.mobileBrand}>
+                  <Text style={styles.mobileBrandText}>🏠 ToLetHub</Text>
+                </View>
+              )}
+            </View>
+
+            {/* GLOWING ORB ICON (Reference 1 inspired) */}
+            <View style={styles.orbWrap}>
+              <View style={styles.orbGlow}>
+                <View style={styles.orbInner}>
+                  <Text style={{ fontSize: 22 }}>
+                    {forgotMode ? "🔑" : "✨"}
+                  </Text>
+                </View>
+              </View>
+            </View>
+
+            {!forgotMode ? (
+              <>
+                <Text style={styles.title}>Welcome Back</Text>
+                <Text style={styles.subtitle}>
+                  Sign in to access verified rentals, hotels, and saved homes.
+                </Text>
+
+                {/* SEGMENTED TAB SWITCHER (Reference 2 inspired) */}
+                <View style={styles.tabSwitch}>
+                  <View style={[styles.tabBtn, styles.tabBtnActive]}>
+                    <Text style={[styles.tabText, styles.tabTextActive]}>
+                      Sign In
+                    </Text>
+                  </View>
+                  <Pressable
+                    onPress={() => onGoToRegister?.()}
+                    style={styles.tabBtn}
+                  >
+                    <Text style={styles.tabText}>Sign Up</Text>
+                  </Pressable>
+                </View>
+
+                {errorMsg ? (
+                  <View style={styles.errorBanner}>
+                    <Text style={styles.errorBannerText}>⚠️ {errorMsg}</Text>
+                  </View>
+                ) : null}
+
+                {/* EMAIL INPUT */}
+                <Text style={styles.label}>Email Address</Text>
+                <View
+                  style={[
+                    styles.inputWrap,
+                    focusedField === "email" && styles.inputWrapFocus,
+                    email.length > 0 &&
+                      (isEmailValid
+                        ? styles.inputWrapValid
+                        : styles.inputWrapError),
+                  ]}
+                >
+                  <Text style={styles.inputIcon}>✉️</Text>
+                  <TextInput
+                    style={styles.input}
+                    placeholder="example@email.com"
+                    placeholderTextColor="#64748B"
+                    keyboardType="email-address"
+                    autoCapitalize="none"
+                    value={email}
+                    onChangeText={setEmail}
+                    onFocus={() => setFocusedField("email")}
+                    onBlur={() => setFocusedField(null)}
+                    editable={!loading}
+                  />
+                  {email.length > 0 && (
+                    <View
+                      style={[
+                        styles.validBadge,
+                        isEmailValid
+                          ? styles.validBadgeOk
+                          : styles.validBadgeErr,
+                      ]}
+                    >
+                      <Text style={styles.validBadgeText}>
+                        {isEmailValid ? "✓" : "!"}
+                      </Text>
+                    </View>
+                  )}
+                </View>
+
+                {/* PASSWORD INPUT */}
+                <View style={styles.labelRow}>
+                  <Text style={styles.label}>Password</Text>
+                  <Pressable
+                    onPress={() => {
+                      setErrorMsg("");
+                      setSuccessMsg("");
+                      setForgotMode(true);
+                    }}
+                  >
+                    <Text style={styles.forgotLink}>Forgot Password?</Text>
+                  </Pressable>
+                </View>
+                <View
+                  style={[
+                    styles.inputWrap,
+                    focusedField === "password" && styles.inputWrapFocus,
+                    password.length > 0 &&
+                      (isPasswordValid
+                        ? styles.inputWrapValid
+                        : styles.inputWrapError),
+                  ]}
+                >
+                  <Text style={styles.inputIcon}>🔒</Text>
+                  <TextInput
+                    style={styles.input}
+                    placeholder="Enter your password"
+                    placeholderTextColor="#64748B"
+                    secureTextEntry={!showPassword}
+                    value={password}
+                    onChangeText={setPassword}
+                    onFocus={() => setFocusedField("password")}
+                    onBlur={() => setFocusedField(null)}
+                    editable={!loading}
+                  />
+                  <Pressable
+                    onPress={() => setShowPassword(!showPassword)}
+                    style={styles.eyeBtn}
+                  >
+                    <Text style={styles.eyeText}>
+                      {showPassword ? "Hide" : "Show"}
+                    </Text>
+                  </Pressable>
+                </View>
+
+                {/* PRIMARY ACTION BUTTON */}
+                <Pressable
+                  onPress={handleLogin}
+                  disabled={loading}
+                  style={({ hovered, pressed }) => [
+                    styles.primaryBtn,
+                    hovered && styles.primaryBtnHover,
+                    pressed && { transform: [{ scale: 0.985 }] },
+                    loading && { opacity: 0.7 },
+                  ]}
+                >
+                  {loading ? (
+                    <ActivityIndicator color="#052E16" />
+                  ) : (
+                    <Text style={styles.primaryBtnText}>
+                      Continue with Email →
+                    </Text>
+                  )}
+                </Pressable>
+
+                <Text style={styles.helperNote}>
+                  You can add or update your mobile number anytime in Profile.
+                </Text>
+
+                <View style={styles.switchRow}>
+                  <Text style={styles.switchText}>New to ToLetHub? </Text>
+                  <Pressable onPress={() => onGoToRegister?.()}>
+                    <Text style={styles.switchLink}>Create free account</Text>
+                  </Pressable>
+                </View>
+              </>
+            ) : (
+              <>
+                <Text style={styles.title}>Reset Password</Text>
+                <Text style={styles.subtitle}>
+                  Enter your registered email and we will send a password reset
+                  link instantly.
+                </Text>
+
+                {errorMsg ? (
+                  <View style={styles.errorBanner}>
+                    <Text style={styles.errorBannerText}>⚠️ {errorMsg}</Text>
+                  </View>
+                ) : null}
+
+                {successMsg ? (
+                  <View style={styles.successBanner}>
+                    <Text style={styles.successBannerText}>📩 {successMsg}</Text>
+                  </View>
+                ) : null}
+
+                <Text style={styles.label}>Registered Email Address</Text>
+                <View
+                  style={[
+                    styles.inputWrap,
+                    focusedField === "email" && styles.inputWrapFocus,
+                  ]}
+                >
+                  <Text style={styles.inputIcon}>✉️</Text>
+                  <TextInput
+                    style={styles.input}
+                    placeholder="example@email.com"
+                    placeholderTextColor="#64748B"
+                    keyboardType="email-address"
+                    autoCapitalize="none"
+                    value={email}
+                    onChangeText={setEmail}
+                    onFocus={() => setFocusedField("email")}
+                    onBlur={() => setFocusedField(null)}
+                    editable={!loading}
+                  />
+                </View>
+
+                <Pressable
+                  onPress={handleResetPassword}
+                  disabled={loading}
+                  style={({ hovered, pressed }) => [
+                    styles.primaryBtn,
+                    hovered && styles.primaryBtnHover,
+                    pressed && { transform: [{ scale: 0.985 }] },
+                    loading && { opacity: 0.7 },
+                  ]}
+                >
+                  {loading ? (
+                    <ActivityIndicator color="#052E16" />
+                  ) : (
+                    <Text style={styles.primaryBtnText}>Send Reset Link →</Text>
+                  )}
+                </Pressable>
+
                 <Pressable
                   onPress={() => {
                     setErrorMsg("");
                     setSuccessMsg("");
-                    setForgotMode(true);
+                    setForgotMode(false);
                   }}
+                  style={styles.backToLoginBtn}
                 >
-                  <Text style={styles.forgotLink}>Forgot Password?</Text>
+                  <Text style={styles.switchLink}>← Back to Sign In</Text>
                 </Pressable>
-              </View>
-
-              <View style={styles.passwordWrap}>
-                <TextInput
-                  style={styles.passwordInput}
-                  placeholder="Enter your password"
-                  placeholderTextColor="#94A3B8"
-                  secureTextEntry={!showPassword}
-                  value={password}
-                  onChangeText={setPassword}
-                  editable={!loading}
-                />
-                <Pressable
-                  onPress={() => setShowPassword(!showPassword)}
-                  style={styles.eyeBtn}
-                >
-                  <Text style={styles.eyeText}>
-                    {showPassword ? "Hide" : "Show"}
-                  </Text>
-                </Pressable>
-              </View>
-
-              <Pressable
-                onPress={handleLogin}
-                disabled={loading}
-                style={({ hovered, pressed }) => [
-                  styles.submitButton,
-                  hovered && styles.submitButtonHover,
-                  pressed && { transform: [{ scale: 0.98 }] },
-                  loading && { opacity: 0.7 },
-                ]}
-              >
-                {loading ? (
-                  <ActivityIndicator color="#FFFFFF" />
-                ) : (
-                  <Text style={styles.submitText}>Sign In to Dashboard →</Text>
-                )}
-              </Pressable>
-
-              <View style={styles.dividerRow}>
-                <View style={styles.dividerLine} />
-                <Text style={styles.dividerText}>NEW TO TOLETHUB?</Text>
-                <View style={styles.dividerLine} />
-              </View>
-
-              <Pressable
-                onPress={() => onGoToRegister?.()}
-                style={({ hovered }) => [
-                  styles.secondaryBtn,
-                  hovered && {
-                    backgroundColor: "#EFF6FF",
-                    borderColor: "#2563EB",
-                  },
-                ]}
-              >
-                <Text style={styles.secondaryBtnText}>Create Account →</Text>
-              </Pressable>
-            </>
-          ) : (
-            <>
-              <Text style={[styles.title, isSmallMobile && { fontSize: 23 }]}>
-                Reset Password
-              </Text>
-              <Text style={styles.subtitle}>
-                Enter your registered email address and we will send you a link
-                to set a new password.
-              </Text>
-
-              {errorMsg ? (
-                <View style={styles.errorBanner}>
-                  <Text style={styles.errorBannerText}>⚠️ {errorMsg}</Text>
-                </View>
-              ) : null}
-
-              {successMsg ? (
-                <View style={styles.successBanner}>
-                  <Text style={styles.successBannerText}>📩 {successMsg}</Text>
-                </View>
-              ) : null}
-
-              <Text style={styles.label}>Registered Email Address</Text>
-              <TextInput
-                style={styles.input}
-                placeholder="example@email.com"
-                placeholderTextColor="#94A3B8"
-                keyboardType="email-address"
-                autoCapitalize="none"
-                value={email}
-                onChangeText={setEmail}
-                editable={!loading}
-              />
-
-              <Pressable
-                onPress={handleResetPassword}
-                disabled={loading}
-                style={({ hovered, pressed }) => [
-                  styles.submitButton,
-                  hovered && styles.submitButtonHover,
-                  pressed && { transform: [{ scale: 0.98 }] },
-                  loading && { opacity: 0.7 },
-                ]}
-              >
-                {loading ? (
-                  <ActivityIndicator color="#FFFFFF" />
-                ) : (
-                  <Text style={styles.submitText}>Send Reset Link →</Text>
-                )}
-              </Pressable>
-
-              <Pressable
-                onPress={() => {
-                  setErrorMsg("");
-                  setSuccessMsg("");
-                  setForgotMode(false);
-                }}
-                style={styles.backToLoginBtn}
-              >
-                <Text style={styles.backToLoginText}>← Back to Login</Text>
-              </Pressable>
-            </>
-          )}
+              </>
+            )}
+          </ScrollView>
         </View>
-      </ScrollView>
+      </View>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#0B1120" },
-  scrollCenter: {
-    flexGrow: 1,
+  container: { flex: 1, backgroundColor: "#070A0F" },
+  outerWrap: {
+    flex: 1,
     justifyContent: "center",
     alignItems: "center",
-    padding: 20,
+    padding: 16,
   },
-  authCard: {
+  outerWrapDesktop: {
+    padding: 28,
+  },
+  shell: {
     width: "100%",
-    maxWidth: 440,
-    backgroundColor: "#FFFFFF",
-    borderRadius: 24,
-    padding: 26,
-    elevation: 8,
+    maxWidth: 460,
+    backgroundColor: "#0D121A",
+    borderRadius: 26,
+    borderWidth: 1,
+    borderColor: "#1E293B",
+    overflow: "hidden",
+    maxHeight: "100%",
+  },
+  shellDesktop: {
+    flexDirection: "row",
+    maxWidth: 1020,
+    minHeight: 620,
+  },
+
+  // LEFT HERO PANEL
+  heroPanel: {
+    flex: 1.08,
+    position: "relative",
+    backgroundColor: "#0B1120",
+  },
+  heroImg: {
+    width: "100%",
+    height: "100%",
+    position: "absolute",
+  },
+  heroOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(7, 10, 15, 0.72)",
+    padding: 28,
+    justifyContent: "space-between",
+  },
+  heroTopRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
+  heroBrand: { flexDirection: "row", alignItems: "center", gap: 10 },
+  heroLogoOrb: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: "rgba(16, 185, 129, 0.18)",
+    borderWidth: 1,
+    borderColor: "rgba(52, 211, 153, 0.55)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  heroBrandText: { color: "#FFFFFF", fontSize: 18, fontWeight: "900" },
+  livePill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    backgroundColor: "rgba(15, 23, 42, 0.75)",
+    borderWidth: 1,
+    borderColor: "rgba(148, 163, 184, 0.3)",
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 20,
+  },
+  liveDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 4,
+    backgroundColor: "#34D399",
+  },
+  livePillText: { color: "#E2E8F0", fontSize: 11, fontWeight: "700" },
+  heroBottom: { marginTop: "auto" },
+  heroQuote: {
+    color: "#FFFFFF",
+    fontSize: 28,
+    fontWeight: "900",
+    lineHeight: 35,
+  },
+  heroSubQuote: {
+    color: "#CBD5E1",
+    fontSize: 13.5,
+    lineHeight: 20,
+    marginTop: 10,
+    marginBottom: 20,
+  },
+  floatingStatsRow: { flexDirection: "row", gap: 10 },
+  floatingStatCard: {
+    flex: 1,
+    backgroundColor: "rgba(13, 18, 26, 0.78)",
+    borderWidth: 1,
+    borderColor: "rgba(148, 163, 184, 0.22)",
+    borderRadius: 14,
+    padding: 12,
+  },
+  floatingStatVal: { color: "#34D399", fontSize: 18, fontWeight: "900" },
+  floatingStatLabel: { color: "#94A3B8", fontSize: 11, marginTop: 2 },
+
+  // RIGHT FORM PANEL
+  formPanel: {
+    flexGrow: 1,
+    padding: 32,
+    justifyContent: "center",
+  },
+  formPanelMobile: {
+    padding: 22,
   },
   topRow: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    marginBottom: 20,
+    marginBottom: 14,
   },
   backPill: {
-    backgroundColor: "#F1F5F9",
+    backgroundColor: "#161E2B",
+    borderWidth: 1,
+    borderColor: "#263244",
     paddingHorizontal: 12,
     paddingVertical: 7,
     borderRadius: 9,
   },
-  backText: { color: "#0F172A", fontWeight: "800", fontSize: 12 },
-  brandChip: {
-    backgroundColor: "#EFF6FF",
+  backText: { color: "#E2E8F0", fontWeight: "700", fontSize: 12 },
+  mobileBrand: {
+    backgroundColor: "rgba(16, 185, 129, 0.14)",
+    borderWidth: 1,
+    borderColor: "rgba(52, 211, 153, 0.4)",
     paddingHorizontal: 11,
-    paddingVertical: 6,
+    paddingVertical: 5,
     borderRadius: 20,
   },
-  brandChipText: { color: "#1D4ED8", fontWeight: "900", fontSize: 12 },
-  title: { fontSize: 26, fontWeight: "900", color: "#0F172A" },
+  mobileBrandText: { color: "#34D399", fontWeight: "800", fontSize: 12 },
+
+  // GLOWING ORB
+  orbWrap: { alignItems: "center", marginBottom: 14 },
+  orbGlow: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    backgroundColor: "rgba(16, 185, 129, 0.12)",
+    borderWidth: 1.5,
+    borderColor: "rgba(52, 211, 153, 0.55)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  orbInner: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: "#111924",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+
+  title: {
+    fontSize: 25,
+    fontWeight: "900",
+    color: "#FFFFFF",
+    textAlign: "center",
+  },
   subtitle: {
     fontSize: 13,
-    color: "#64748B",
-    marginTop: 6,
-    marginBottom: 16,
+    color: "#94A3B8",
+    textAlign: "center",
+    marginTop: 5,
+    marginBottom: 18,
     lineHeight: 19,
   },
+
+  // TAB SWITCHER
+  tabSwitch: {
+    flexDirection: "row",
+    backgroundColor: "#141C27",
+    borderRadius: 12,
+    padding: 4,
+    borderWidth: 1,
+    borderColor: "#1F2A3B",
+    marginBottom: 16,
+  },
+  tabBtn: {
+    flex: 1,
+    paddingVertical: 9,
+    borderRadius: 9,
+    alignItems: "center",
+  },
+  tabBtnActive: {
+    backgroundColor: "#223044",
+  },
+  tabText: { color: "#64748B", fontSize: 13, fontWeight: "800" },
+  tabTextActive: { color: "#FFFFFF" },
+
   errorBanner: {
-    backgroundColor: "#FEF2F2",
+    backgroundColor: "rgba(239, 68, 68, 0.14)",
     borderWidth: 1,
-    borderColor: "#FECACA",
+    borderColor: "rgba(248, 113, 113, 0.45)",
     borderRadius: 10,
     padding: 11,
-    marginBottom: 10,
+    marginBottom: 12,
   },
-  errorBannerText: { color: "#B91C1C", fontSize: 12, fontWeight: "700" },
+  errorBannerText: { color: "#FCA5A5", fontSize: 12, fontWeight: "700" },
   successBanner: {
-    backgroundColor: "#ECFDF5",
+    backgroundColor: "rgba(16, 185, 129, 0.14)",
     borderWidth: 1,
-    borderColor: "#A7F3D0",
+    borderColor: "rgba(52, 211, 153, 0.45)",
     borderRadius: 10,
     padding: 11,
-    marginBottom: 10,
+    marginBottom: 12,
   },
-  successBannerText: { color: "#047857", fontSize: 12, fontWeight: "700" },
-  label: {
-    fontSize: 12,
-    fontWeight: "800",
-    color: "#0F172A",
-    marginBottom: 6,
-    marginTop: 12,
-  },
-  passwordLabelRow: {
+  successBannerText: { color: "#6EE7B7", fontSize: 12, fontWeight: "700" },
+
+  labelRow: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    marginTop: 14,
+    marginTop: 12,
+  },
+  label: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: "#CBD5E1",
     marginBottom: 6,
+    marginTop: 6,
   },
-  labelNoMargin: { fontSize: 12, fontWeight: "800", color: "#0F172A" },
-  forgotLink: { fontSize: 12, fontWeight: "800", color: "#2563EB" },
-  input: {
-    backgroundColor: "#F8FAFC",
-    borderWidth: 1.5,
-    borderColor: "#E2E8F0",
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    fontSize: 13,
-    color: "#0F172A",
-  },
-  passwordWrap: {
+  forgotLink: { fontSize: 12, fontWeight: "700", color: "#34D399" },
+
+  inputWrap: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#F8FAFC",
+    backgroundColor: "#111824",
     borderWidth: 1.5,
-    borderColor: "#E2E8F0",
+    borderColor: "#233043",
     borderRadius: 12,
-    paddingRight: 10,
+    paddingHorizontal: 12,
   },
-  passwordInput: {
+  inputWrapFocus: { borderColor: "#3B82F6" },
+  inputWrapValid: { borderColor: "#10B981" },
+  inputWrapError: { borderColor: "#EF4444" },
+  inputIcon: { fontSize: 14, marginRight: 8 },
+  input: {
     flex: 1,
-    paddingHorizontal: 14,
     paddingVertical: 12,
-    fontSize: 13,
-    color: "#0F172A",
+    fontSize: 13.5,
+    color: "#FFFFFF",
   },
-  eyeBtn: { paddingHorizontal: 8, paddingVertical: 6 },
-  eyeText: { color: "#2563EB", fontWeight: "800", fontSize: 12 },
-  submitButton: {
-    backgroundColor: "#2563EB",
-    paddingVertical: 15,
+  validBadge: {
+    width: 22,
+    height: 22,
+    borderRadius: 6,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  validBadgeOk: { backgroundColor: "#10B981" },
+  validBadgeErr: { backgroundColor: "#EF4444" },
+  validBadgeText: { color: "#FFFFFF", fontSize: 12, fontWeight: "900" },
+  eyeBtn: { paddingHorizontal: 6, paddingVertical: 6 },
+  eyeText: { color: "#94A3B8", fontWeight: "700", fontSize: 12 },
+
+  primaryBtn: {
+    backgroundColor: "#10B981",
+    paddingVertical: 14,
     borderRadius: 12,
     alignItems: "center",
     marginTop: 22,
   },
-  submitButtonHover: { backgroundColor: "#1D4ED8" },
-  submitText: { color: "#FFFFFF", fontWeight: "800", fontSize: 14 },
-  dividerRow: {
+  primaryBtnHover: { backgroundColor: "#34D399" },
+  primaryBtnText: { color: "#052E16", fontWeight: "900", fontSize: 14.5 },
+
+  helperNote: {
+    color: "#64748B",
+    fontSize: 11.5,
+    textAlign: "center",
+    marginTop: 10,
+  },
+  switchRow: {
     flexDirection: "row",
-    alignItems: "center",
-    marginVertical: 18,
-    gap: 10,
+    justifyContent: "center",
+    marginTop: 18,
   },
-  dividerLine: { flex: 1, height: 1, backgroundColor: "#E2E8F0" },
-  dividerText: { fontSize: 10, fontWeight: "800", color: "#94A3B8" },
-  secondaryBtn: {
-    paddingVertical: 13,
-    borderRadius: 12,
-    alignItems: "center",
-    borderWidth: 1.5,
-    borderColor: "#CBD5E1",
-    backgroundColor: "#F8FAFC",
-  },
-  secondaryBtnText: { color: "#0F172A", fontWeight: "800", fontSize: 13 },
+  switchText: { color: "#94A3B8", fontSize: 13 },
+  switchLink: { color: "#34D399", fontWeight: "800", fontSize: 13 },
   backToLoginBtn: { marginTop: 18, alignItems: "center" },
-  backToLoginText: { color: "#2563EB", fontWeight: "800", fontSize: 13 },
 });
