@@ -40,6 +40,7 @@ const CITIES_DATA = [
 const propertyTypes = [
   { label: "Family", icon: "🏡" },
   { label: "Bachelor", icon: "🎓" },
+  { label: "Couples Friendly", icon: "💑" },
   { label: "PG", icon: "🛏️" },
   { label: "Apartments", icon: "🏢" },
   { label: "Independent", icon: "🏘️" },
@@ -111,6 +112,7 @@ export default function PostPropertyScreen({ user, onBack, onAddProperty }) {
   const [selectedImage, setSelectedImage] = useState(sampleImages[0].url);
   const [pickedImageUri, setPickedImageUri] = useState("");
   const [customImageUrl, setCustomImageUrl] = useState("");
+  const [videoUrl, setVideoUrl] = useState("");
   const [description, setDescription] = useState("");
 
   // Web-safe Modal (replaces Alert.alert)
@@ -210,6 +212,10 @@ export default function PostPropertyScreen({ user, onBack, onAddProperty }) {
       ? locality.trim()
       : `${locality.trim()}, ${selectedCityObj.city}`;
 
+    const cleanVideoUrl = videoUrl.trim().startsWith("http")
+      ? videoUrl.trim()
+      : "";
+
     const newProperty = {
       id: Date.now().toString(),
       title: title.trim(),
@@ -228,12 +234,18 @@ export default function PostPropertyScreen({ user, onBack, onAddProperty }) {
       bathrooms: bathrooms.trim() || "2 Baths",
       area: area.trim() || "1,000 sq.ft",
       amenities: selectedAmenities,
+      videoUrl: cleanVideoUrl,
       description:
         description.trim() ||
         `Well-maintained ${title.trim()} available for ${selectedType} in ${fullLocation}.`,
       ownerName: user?.name || "Property Owner",
       ownerPhone: formattedPhone,
       featured: true,
+      status: "available",
+      viewsCount: 0,
+      callsCount: 0,
+      reportCount: 0,
+      flagged: false,
       image: activeImage,
     };
 
@@ -627,7 +639,7 @@ export default function PostPropertyScreen({ user, onBack, onAddProperty }) {
               </View>
             </View>
 
-            {/* CARD 5: PHOTO & DESCRIPTION */}
+            {/* CARD 5: PHOTO, VIDEO & DESCRIPTION */}
             <View style={styles.sectionCard}>
               <View style={styles.cardHeaderRow}>
                 <View style={styles.stepCircle}>
@@ -635,7 +647,7 @@ export default function PostPropertyScreen({ user, onBack, onAddProperty }) {
                 </View>
                 <View>
                   <Text style={styles.cardHeading}>
-                    Cover Photo & Description
+                    Cover Photo, Video & Description
                   </Text>
                   <Text style={styles.cardSub}>
                     Upload from your gallery, pick a sample, or paste a link.
@@ -712,6 +724,18 @@ export default function PostPropertyScreen({ user, onBack, onAddProperty }) {
                   setCustomImageUrl(text);
                   if (text.trim()) setPickedImageUri("");
                 }}
+              />
+
+              <Text style={styles.label}>
+                Video Walkthrough Link (Optional)
+              </Text>
+              <TextInput
+                style={styles.input}
+                placeholder="YouTube, Google Drive, or Instagram Reel link (https://...)"
+                placeholderTextColor="#94A3B8"
+                autoCapitalize="none"
+                value={videoUrl}
+                onChangeText={setVideoUrl}
               />
 
               <Text style={styles.label}>Property Description</Text>

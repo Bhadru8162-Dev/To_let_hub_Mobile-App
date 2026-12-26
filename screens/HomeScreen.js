@@ -10,18 +10,22 @@ import {
   Pressable,
   Modal,
   Alert,
+  Platform,
+  ActivityIndicator,
   useWindowDimensions,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import * as Location from "expo-location";
 
 const FALLBACK_IMAGE =
   "https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?w=800";
 
 const categories = [
   { name: "All", icon: "⌂", sub: "Every listing" },
-  { name: "PG", icon: "🛏️", sub: "Rooms & PG" },
   { name: "Family", icon: "🏡", sub: "Homes & Flats" },
   { name: "Bachelor", icon: "🎓", sub: "Bachelor stays" },
+  { name: "Couples Friendly", icon: "💑", sub: "Couples welcome" },
+  { name: "PG", icon: "🛏️", sub: "Rooms & PG" },
   { name: "Apartments", icon: "🏢", sub: "Society flats" },
   { name: "Independent", icon: "🏘️", sub: "Independent" },
 ];
@@ -134,13 +138,20 @@ const CITIES_DATA = [
   },
 ];
 
-const budgetFilters = ["Any Budget", "Under ₹8k", "₹8k - ₹15k", "₹15k+"];
+const budgetFilters = [
+  "Any Budget",
+  "Under ₹8k",
+  "₹8k - ₹15k",
+  "₹15k - ₹25k",
+  "₹25k+",
+];
 const furnishingFilters = [
   "Any Furnishing",
   "Fully Furnished",
   "Semi-Furnished",
   "Unfurnished",
 ];
+const parkingFilters = ["Any Parking", "Bike Only", "Car Only", "Bike & Car"];
 
 export default function HomeScreen({
   user,
@@ -174,7 +185,11 @@ export default function HomeScreen({
   const [selectedCategory, setSelectedCategory] = useState("All");
   const [selectedBudget, setSelectedBudget] = useState("Any Budget");
   const [selectedFurnishing, setSelectedFurnishing] = useState("Any Furnishing");
+  const [selectedParking, setSelectedParking] = useState("Any Parking");
+  const [ownerOnly, setOwnerOnly] = useState(false);
   const [activeTab, setActiveTab] = useState("Home");
+  const [locating, setLocating] = useState(false);
+  const [locationNotice, setLocationNotice] = useState("");
 
   const filteredCities = CITIES_DATA.filter(
     (c) =>
@@ -186,6 +201,8 @@ export default function HomeScreen({
     const locStr = (item.location || "").toLowerCase();
     const titleStr = (item.title || "").toLowerCase();
     const itemFurnishing = item.furnishing || "Semi-Furnished";
+    const itemParking = item.parking || "Bike & Car";
+    const isDirectOwner = (item.listedBy || "Owner") === "Owner";
 
     const matchesCity =
       selectedCityObj.city === "All India" ||
@@ -206,12 +223,19 @@ export default function HomeScreen({
       selectedFurnishing === "Any Furnishing" ||
       itemFurnishing === selectedFurnishing;
 
+    const matchesParking =
+      selectedParking === "Any Parking" || itemParking === selectedParking;
+
+    const matchesOwner = !ownerOnly || isDirectOwner;
+
     const numericPrice = Number(item.price) || 0;
     let matchesBudget = true;
     if (selectedBudget === "Under ₹8k") matchesBudget = numericPrice < 8000;
     if (selectedBudget === "₹8k - ₹15k")
       matchesBudget = numericPrice >= 8000 && numericPrice <= 15000;
-    if (selectedBudget === "₹15k+") matchesBudget = numericPrice > 15000;
+    if (selectedBudget === "₹15k - ₹25k")
+      matchesBudget = numericPrice > 15000 && numericPrice <= 25000;
+    if (selectedBudget === "₹25k+") matchesBudget = numericPrice > 25000;
 
     if (activeTab === "Saved") {
       return favorites.includes(item.id) && matchesSearch;
@@ -222,7 +246,9 @@ export default function HomeScreen({
       matchesSearch &&
       matchesCategory &&
       matchesBudget &&
-      matchesFurnishing
+      matchesFurnishing &&
+      matchesParking &&
+      matchesOwner
     );
   });
 
@@ -230,7 +256,98 @@ export default function HomeScreen({
     setSelectedCityObj(cityObj);
     setSearch("");
     setCityQuery("");
+    setLocationNotice("");
     setCityModalVisible(false);
+  };
+
+  const handleUseCurrentLocation = async () => {
+    setLocating(true);
+    setLocationNotice("");
+
+    try {
+      const { status } = await Location.requestForegroundPermissionsAsync();
+      if (status !== "granted") {
+        setLocationNotice(
+          "Location permission denied. Please allow access or select a city manually."
+        );
+        return;
+      }
+
+      const position = await Location.getCurrentPositionAsync({
+        accuracy: Location.Accuracy.Balanced,
+      });
+      const { latitude, longitude } = position.coords;
+
+      let detectedCity = "";
+      let detectedState = "";
+
+      if (Platform.OS === "web") {
+        const res = await fetch(
+          `https://nominatim.openstreetmap.org/reverse?format=json&lat=${latitude}&lon=${longitude}`
+        );
+        const data = await res.json();
+        detectedCity =
+          data?.address?.city ||
+          data?.address?.town ||
+          data?.address?.state_district ||
+          data?.address?.county ||
+          "";
+        detectedState = data?.address?.state || "";
+      } else {
+        const places = await Location.reverseGeocodeAsync({
+          latitude,
+          longitude,
+        });
+        if (places && places.length > 0) {
+          detectedCity =
+            places[0].city || places[0].subregion || places[0].district || "";
+          detectedState = places[0].region || "";
+        }
+      }
+
+      if (!detectedCity) {
+        setLocationNotice(
+          "Could not detect your city automatically. Please select it manually."
+        );
+        return;
+      }
+
+      const match = CITIES_DATA.find(
+        (c) =>
+          c.city.toLowerCase() === detectedCity.toLowerCase() ||
+          detectedCity.toLowerCase().includes(c.city.toLowerCase()) ||
+          c.city.toLowerCase().includes(detectedCity.toLowerCase())
+      );
+
+      if (match) {
+        setSelectedCityObj(match);
+        setSearch("");
+        setLocationNotice(`Showing homes in ${match.city}`);
+      } else {
+        setSelectedCityObj(CITIES_DATA[0]); // All India fallback
+        setSearch(detectedCity);
+        setLocationNotice(
+          `Detected ${detectedCity}${detectedState ? `, ${detectedState}` : ""} — searching nearby`
+        );
+      }
+
+      scrollViewRef.current?.scrollTo({ y: 0, animated: true });
+    } catch (_) {
+      setLocationNotice(
+        "Unable to fetch location right now. Check GPS/browser permissions and try again."
+      );
+    } finally {
+      setLocating(false);
+    }
+  };
+
+  const resetAllFilters = () => {
+    handleSelectCity(CITIES_DATA[0]);
+    setSelectedCategory("All");
+    setSelectedBudget("Any Budget");
+    setSelectedFurnishing("Any Furnishing");
+    setSelectedParking("Any Parking");
+    setOwnerOnly(false);
   };
 
   const scrollToTop = () => {
@@ -293,8 +410,8 @@ export default function HomeScreen({
               style={styles.searchField}
               placeholder={
                 selectedCityObj.city === "All India"
-                  ? "Find a place in any Indian city..."
-                  : `Find a place in ${selectedCityObj.city}...`
+                  ? "Search city, locality, or landmark..."
+                  : `Search area or landmark in ${selectedCityObj.city}...`
               }
               placeholderTextColor="#94A3B8"
               value={search}
@@ -426,13 +543,31 @@ export default function HomeScreen({
                 </ScrollView>
               </View>
 
-              {/* BUDGET FILTER PILLS */}
+              {/* OWNER ONLY + BUDGET FILTER PILLS */}
               <View style={styles.budgetRow}>
                 <ScrollView
                   horizontal
                   showsHorizontalScrollIndicator={false}
                   contentContainerStyle={{ paddingHorizontal: isMobile ? 16 : 24 }}
                 >
+                  <Pressable
+                    onPress={() => setOwnerOnly(!ownerOnly)}
+                    style={({ hovered }) => [
+                      styles.ownerTogglePill,
+                      ownerOnly && styles.ownerTogglePillActive,
+                      !ownerOnly && hovered && { borderColor: "#10B981" },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.ownerToggleText,
+                        ownerOnly && { color: "#FFFFFF" },
+                      ]}
+                    >
+                      {ownerOnly ? "✓ Owner Only" : "🔑 Owner Only"}
+                    </Text>
+                  </Pressable>
+
                   {budgetFilters.map((budget) => {
                     const active = selectedBudget === budget;
                     return (
@@ -459,7 +594,7 @@ export default function HomeScreen({
                 </ScrollView>
               </View>
 
-              {/* FURNISHING FILTER PILLS */}
+              {/* FURNISHING & PARKING FILTER PILLS */}
               <View style={{ marginTop: 10 }}>
                 <ScrollView
                   horizontal
@@ -485,6 +620,30 @@ export default function HomeScreen({
                           ]}
                         >
                           🪑 {furn}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+
+                  {parkingFilters.map((park) => {
+                    const active = selectedParking === park;
+                    return (
+                      <Pressable
+                        key={park}
+                        onPress={() => setSelectedParking(park)}
+                        style={({ hovered }) => [
+                          styles.furnPill,
+                          active && styles.furnPillActive,
+                          !active && hovered && { borderColor: "#1D4ED8" },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.furnText,
+                            active && styles.furnTextActive,
+                          ]}
+                        >
+                          🅿️ {park}
                         </Text>
                       </Pressable>
                     );
@@ -520,15 +679,7 @@ export default function HomeScreen({
                     : "Try switching city to All India or resetting your filters."}
                 </Text>
                 {activeTab !== "Saved" && (
-                  <Pressable
-                    onPress={() => {
-                      handleSelectCity(CITIES_DATA[0]);
-                      setSelectedCategory("All");
-                      setSelectedBudget("Any Budget");
-                      setSelectedFurnishing("Any Furnishing");
-                    }}
-                    style={styles.showAllBtn}
-                  >
+                  <Pressable onPress={resetAllFilters} style={styles.showAllBtn}>
                     <Text style={styles.showAllBtnText}>Reset All Filters</Text>
                   </Pressable>
                 )}
@@ -540,7 +691,7 @@ export default function HomeScreen({
                   !isMobile && styles.cardsGridMulti,
                 ]}
               >
-                {filteredProperties.map((item) => {
+                {filteredProperties.map((item, index) => {
                   const isSaved = favorites.includes(item.id);
                   const displayImage =
                     item.image && item.image.trim().length > 0
@@ -582,91 +733,128 @@ export default function HomeScreen({
                   };
 
                   return (
-                    <Pressable
-                      key={item.id}
-                      onPress={() => onSelectProperty(normalizedItem)}
-                      style={({ hovered, pressed }) => [
-                        styles.card,
-                        { width: cardWidth },
-                        hovered && styles.cardHover,
-                        pressed && { transform: [{ scale: 0.99 }] },
-                      ]}
-                    >
-                      <View>
-                        <Image
-                          source={{ uri: displayImage }}
-                          style={styles.cardImage}
-                        />
-                        <View style={styles.badgeLeft}>
-                          <Text style={styles.badgeLeftText}>
-                            {displayType}
-                          </Text>
-                        </View>
-                        <View style={styles.photoBadge}>
-                          <Text style={styles.photoBadgeText}>▧ 1 photo</Text>
-                        </View>
-                        <Pressable
-                          style={({ hovered }) => [
-                            styles.favBtn,
-                            hovered && { transform: [{ scale: 1.1 }] },
-                          ]}
-                          onPress={() => onToggleFavorite(item.id)}
-                        >
-                          <Text style={{ fontSize: 17 }}>
-                            {isSaved ? "❤️" : "♡"}
-                          </Text>
-                        </Pressable>
-                      </View>
-
-                      <View style={styles.cardContent}>
+                    <React.Fragment key={item.id}>
+                      <Pressable
+                        onPress={() => onSelectProperty(normalizedItem)}
+                        style={({ hovered, pressed }) => [
+                          styles.card,
+                          { width: cardWidth },
+                          hovered && styles.cardHover,
+                          pressed && { transform: [{ scale: 0.99 }] },
+                        ]}
+                      >
                         <View>
-                          <View style={styles.titlePriceRow}>
-                            <Text style={styles.cardTitle} numberOfLines={1}>
-                              {item.title || "Rental Property"}
-                            </Text>
-                            <Text style={styles.cardPrice}>
-                              {displayPrice}
-                              {displayPrice !== "On Request" && (
-                                <Text style={styles.perMo}> / month</Text>
-                              )}
+                          <Image
+                            source={{ uri: displayImage }}
+                            style={styles.cardImage}
+                          />
+                          <View style={styles.badgeLeft}>
+                            <Text style={styles.badgeLeftText}>
+                              {displayType}
                             </Text>
                           </View>
+                          <View style={styles.photoBadge}>
+                            <Text style={styles.photoBadgeText}>
+                              {(item.listedBy || "Owner") === "Owner"
+                                ? "✓ Direct Owner"
+                                : "Broker"}
+                            </Text>
+                          </View>
+                          <Pressable
+                            style={({ hovered }) => [
+                              styles.favBtn,
+                              hovered && { transform: [{ scale: 1.1 }] },
+                            ]}
+                            onPress={() => onToggleFavorite(item.id)}
+                          >
+                            <Text style={{ fontSize: 17 }}>
+                              {isSaved ? "❤️" : "♡"}
+                            </Text>
+                          </Pressable>
+                        </View>
 
-                          <Text style={styles.cardLocation} numberOfLines={1}>
-                            ⌖ {item.location || "India"}
-                          </Text>
-
-                          <View style={styles.specsRow}>
-                            <View style={styles.specPill}>
-                              <Text style={styles.specText}>🛏️ {displayBeds}</Text>
-                            </View>
-                            <View style={styles.specPill}>
-                              <Text style={styles.specText}>🚿 {displayBaths}</Text>
-                            </View>
-                            <View style={styles.specPill}>
-                              <Text style={styles.specText}>📐 {displayArea}</Text>
-                            </View>
-                            <View style={styles.furnSpecPill}>
-                              <Text style={styles.furnSpecText}>
-                                🪑 {displayFurnishing}
+                        <View style={styles.cardContent}>
+                          <View>
+                            <View style={styles.titlePriceRow}>
+                              <Text style={styles.cardTitle} numberOfLines={1}>
+                                {item.title || "Rental Property"}
+                              </Text>
+                              <Text style={styles.cardPrice}>
+                                {displayPrice}
+                                {displayPrice !== "On Request" && (
+                                  <Text style={styles.perMo}> / month</Text>
+                                )}
                               </Text>
                             </View>
-                          </View>
-                        </View>
 
-                        <Pressable
-                          onPress={() => onSelectProperty(normalizedItem)}
-                          style={({ hovered }) => [
-                            styles.contactBtn,
-                            hovered && styles.contactBtnHover,
+                            <Text style={styles.cardLocation} numberOfLines={1}>
+                              ⌖ {item.location || "India"}
+                            </Text>
+
+                            <View style={styles.specsRow}>
+                              <View style={styles.specPill}>
+                                <Text style={styles.specText}>🛏️ {displayBeds}</Text>
+                              </View>
+                              <View style={styles.specPill}>
+                                <Text style={styles.specText}>🚿 {displayBaths}</Text>
+                              </View>
+                              <View style={styles.specPill}>
+                                <Text style={styles.specText}>📐 {displayArea}</Text>
+                              </View>
+                              <View style={styles.furnSpecPill}>
+                                <Text style={styles.furnSpecText}>
+                                  🪑 {displayFurnishing}
+                                </Text>
+                              </View>
+                            </View>
+                          </View>
+
+                          <Pressable
+                            onPress={() => onSelectProperty(normalizedItem)}
+                            style={({ hovered }) => [
+                              styles.contactBtn,
+                              hovered && styles.contactBtnHover,
+                            ]}
+                          >
+                            <Text style={styles.contactBtnText}>
+                              View Details & Contact Owner ↗
+                            </Text>
+                          </Pressable>
+                        </View>
+                      </Pressable>
+
+                      {/* NATIVE SPONSORED AD SLOT (EVERY 6 LISTINGS) */}
+                      {(index + 1) % 6 === 0 && (
+                        <View
+                          style={[
+                            styles.sponsoredCard,
+                            { width: cardWidth },
                           ]}
                         >
-                          <Text style={styles.contactBtnText}>
-                            View Details & Contact Owner ↗
+                          <View style={styles.sponsoredBadge}>
+                            <Text style={styles.sponsoredBadgeText}>
+                              SPONSORED
+                            </Text>
+                          </View>
+                          <Text style={styles.sponsoredIcon}>📢</Text>
+                          <Text style={styles.sponsoredTitle}>
+                            Advertise Your Business Here
                           </Text>
-                        </Pressable>
-                      </View>
-                    </Pressable>
+                          <Text style={styles.sponsoredSub}>
+                            Reach local tenants & families — Packers & Movers,
+                            Wi-Fi, Furniture Rentals & more.
+                          </Text>
+                          <Pressable
+                            onPress={() => onOpenSupport?.("contact")}
+                            style={styles.sponsoredBtn}
+                          >
+                            <Text style={styles.sponsoredBtnText}>
+                              Partner With ToLetHub →
+                            </Text>
+                          </Pressable>
+                        </View>
+                      )}
+                    </React.Fragment>
                   );
                 })}
               </View>
@@ -682,28 +870,51 @@ export default function HomeScreen({
                   Find a Home <Text style={{ color: "#2563EB" }}>Near You</Text>
                 </Text>
                 <Text style={styles.nearbyDesc}>
-                  Choose any state or city across India to discover available
-                  rental properties around you. Save time and find your next
-                  home faster.
+                  Use your current location or choose any city across India to
+                  discover available rental properties around you.
                 </Text>
 
-                <Pressable
-                  onPress={() => setCityModalVisible(true)}
-                  style={({ hovered, pressed }) => [
-                    styles.ctaBtn,
-                    { alignSelf: "flex-start" },
-                    hovered && { backgroundColor: "#1D4ED8" },
-                    pressed && { transform: [{ scale: 0.98 }] },
-                  ]}
-                >
-                  <Text style={styles.ctaBtnText}>
-                    📍 Explore Nearby Properties
-                  </Text>
-                </Pressable>
+                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
+                  <Pressable
+                    onPress={handleUseCurrentLocation}
+                    disabled={locating}
+                    style={({ hovered, pressed }) => [
+                      styles.ctaBtn,
+                      { alignSelf: "flex-start" },
+                      hovered && { backgroundColor: "#1D4ED8" },
+                      pressed && { transform: [{ scale: 0.98 }] },
+                      locating && { opacity: 0.75 },
+                    ]}
+                  >
+                    {locating ? (
+                      <ActivityIndicator color="#FFFFFF" size="small" />
+                    ) : (
+                      <Text style={styles.ctaBtnText}>
+                        🎯 Use My Current Location
+                      </Text>
+                    )}
+                  </Pressable>
+
+                  <Pressable
+                    onPress={() => setCityModalVisible(true)}
+                    style={({ hovered }) => [
+                      styles.selectCityOutlineBtn,
+                      hovered && { backgroundColor: "#DBEAFE" },
+                    ]}
+                  >
+                    <Text style={styles.selectCityOutlineText}>
+                      Select City Manually
+                    </Text>
+                  </Pressable>
+                </View>
+
+                {locationNotice ? (
+                  <Text style={styles.locationNoticeText}>{locationNotice}</Text>
+                ) : null}
               </View>
 
               <Pressable
-                onPress={() => setCityModalVisible(true)}
+                onPress={handleUseCurrentLocation}
                 style={[
                   styles.mapPlaceholder,
                   isDesktop && { flex: 0.8, marginTop: 0 },
@@ -711,7 +922,7 @@ export default function HomeScreen({
               >
                 <Text style={{ fontSize: 28 }}>📍</Text>
                 <Text style={styles.mapTitle}>Properties Near You</Text>
-                <Text style={styles.mapSub}>Map view coming soon</Text>
+                <Text style={styles.mapSub}>Tap to detect your city</Text>
               </Pressable>
             </View>
           </View>
@@ -783,7 +994,7 @@ export default function HomeScreen({
                   },
                   {
                     label: "Search Nearby",
-                    action: () => setCityModalVisible(true),
+                    action: handleUseCurrentLocation,
                   },
                   {
                     label: "Favorites",
@@ -895,24 +1106,10 @@ export default function HomeScreen({
               </Text>
 
               <View style={styles.legalLinks}>
-                <Pressable
-                  onPress={() =>
-                    Alert.alert(
-                      "Privacy Policy",
-                      "ToLetHub protects your personal contact details and verifies users via OTP."
-                    )
-                  }
-                >
+                <Pressable onPress={() => onOpenSupport?.("legal")}>
                   <Text style={styles.legalLinkText}>Privacy Policy</Text>
                 </Pressable>
-                <Pressable
-                  onPress={() =>
-                    Alert.alert(
-                      "Terms & Conditions",
-                      "Standard rental marketplace guidelines for tenants and owners across India."
-                    )
-                  }
-                >
+                <Pressable onPress={() => onOpenSupport?.("legal")}>
                   <Text style={styles.legalLinkText}>Terms & Conditions</Text>
                 </Pressable>
               </View>
@@ -1144,7 +1341,7 @@ const styles = StyleSheet.create({
   resetText: { fontSize: 12, fontWeight: "800", color: "#EF4444" },
 
   catPillCard: {
-    width: 118,
+    width: 124,
     backgroundColor: "#FFFFFF",
     borderRadius: 14,
     padding: 12,
@@ -1161,7 +1358,7 @@ const styles = StyleSheet.create({
     transform: [{ translateY: -2 }],
   },
   catEmoji: { fontSize: 20, marginBottom: 6 },
-  catName: { fontSize: 13, fontWeight: "900", color: "#0F172A" },
+  catName: { fontSize: 12.5, fontWeight: "900", color: "#0F172A" },
   catNameActive: { color: "#FFFFFF" },
   catSub: { fontSize: 10, color: "#64748B", marginTop: 2 },
 
@@ -1179,6 +1376,24 @@ const styles = StyleSheet.create({
   locChipText: { fontSize: 12, fontWeight: "700", color: "#0F172A" },
 
   budgetRow: { marginTop: 16 },
+  ownerTogglePill: {
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 8,
+    backgroundColor: "#ECFDF5",
+    borderWidth: 1,
+    borderColor: "#A7F3D0",
+    marginRight: 8,
+  },
+  ownerTogglePillActive: {
+    backgroundColor: "#10B981",
+    borderColor: "#10B981",
+  },
+  ownerToggleText: {
+    fontSize: 11,
+    fontWeight: "800",
+    color: "#065F46",
+  },
   budgetPill: {
     paddingHorizontal: 12,
     paddingVertical: 7,
@@ -1264,12 +1479,12 @@ const styles = StyleSheet.create({
     position: "absolute",
     bottom: 12,
     left: 12,
-    backgroundColor: "rgba(15, 23, 42, 0.82)",
+    backgroundColor: "rgba(16, 185, 129, 0.92)",
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 8,
   },
-  photoBadgeText: { color: "#FFFFFF", fontSize: 10, fontWeight: "700" },
+  photoBadgeText: { color: "#FFFFFF", fontSize: 10, fontWeight: "800" },
   favBtn: {
     position: "absolute",
     top: 12,
@@ -1317,6 +1532,56 @@ const styles = StyleSheet.create({
   contactBtnHover: { backgroundColor: "#0F172A" },
   contactBtnText: { color: "#FFFFFF", fontWeight: "800", fontSize: 13 },
 
+  sponsoredCard: {
+    backgroundColor: "#FFFBEB",
+    borderRadius: 18,
+    borderWidth: 1.5,
+    borderColor: "#FDE68A",
+    borderStyle: "dashed",
+    padding: 20,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  sponsoredBadge: {
+    backgroundColor: "#F59E0B",
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+    borderRadius: 6,
+    marginBottom: 10,
+  },
+  sponsoredBadgeText: {
+    color: "#FFFFFF",
+    fontSize: 9.5,
+    fontWeight: "900",
+    letterSpacing: 1,
+  },
+  sponsoredIcon: { fontSize: 28, marginBottom: 6 },
+  sponsoredTitle: {
+    fontSize: 15,
+    fontWeight: "900",
+    color: "#0F172A",
+    textAlign: "center",
+  },
+  sponsoredSub: {
+    fontSize: 12,
+    color: "#475569",
+    textAlign: "center",
+    lineHeight: 18,
+    marginTop: 4,
+    marginBottom: 14,
+  },
+  sponsoredBtn: {
+    backgroundColor: "#0F172A",
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    borderRadius: 8,
+  },
+  sponsoredBtnText: {
+    color: "#FFFFFF",
+    fontSize: 11.5,
+    fontWeight: "800",
+  },
+
   nearby: {
     marginTop: 26,
     backgroundColor: "#EFF6FF",
@@ -1343,6 +1608,27 @@ const styles = StyleSheet.create({
     lineHeight: 19,
     marginTop: 6,
     marginBottom: 14,
+  },
+  selectCityOutlineBtn: {
+    borderWidth: 1.5,
+    borderColor: "#2563EB",
+    backgroundColor: "#FFFFFF",
+    paddingVertical: 13,
+    paddingHorizontal: 18,
+    borderRadius: 11,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  selectCityOutlineText: {
+    color: "#1D4ED8",
+    fontWeight: "800",
+    fontSize: 12.5,
+  },
+  locationNoticeText: {
+    marginTop: 10,
+    fontSize: 12,
+    fontWeight: "700",
+    color: "#065F46",
   },
   mapPlaceholder: {
     marginTop: 16,

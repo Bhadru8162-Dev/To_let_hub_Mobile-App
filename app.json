@@ -12,10 +12,10 @@
     },
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.taviq.tolethub"
+      "bundleIdentifier": "com.tanvik.tolethub"
     },
     "android": {
-      "package": "com.taviq.tolethub",
+      "package": "com.tanvik.tolethub",
       "adaptiveIcon": {
         "backgroundColor": "#0F172A",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -30,6 +30,24 @@
       "themeColor": "#0F172A",
       "backgroundColor": "#070A0F",
       "favicon": "./assets/favicon.png"
-    }
+    },
+    "plugins": [
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Allow ToLetHub to use your location to show nearby rental homes."
+        }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "compileSdkVersion": 36,
+            "targetSdkVersion": 36,
+            "buildToolsVersion": "36.0.0"
+          }
+        }
+      ]
+    ]
   }
 }

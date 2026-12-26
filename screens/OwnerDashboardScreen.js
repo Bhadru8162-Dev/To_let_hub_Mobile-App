@@ -386,7 +386,7 @@ export default function OwnerDashboardScreen({
                 <View>
                   <Text style={styles.sectionHeading}>My Posted Listings</Text>
                   <Text style={styles.sectionSub}>
-                    Edit rent, mark as rented out, or remove listings.
+                    Edit rent, mark as rented out, or track views & calls.
                   </Text>
                 </View>
                 <Pressable
@@ -410,6 +410,7 @@ export default function OwnerDashboardScreen({
               ) : (
                 myListings.map((item) => {
                   const isRented = item.status === "rented";
+                  const isFlagged = !!item.flagged;
                   return (
                     <View key={item.id} style={styles.listingItem}>
                       <Image
@@ -421,26 +422,47 @@ export default function OwnerDashboardScreen({
                           <Text style={styles.listingTitle} numberOfLines={1}>
                             {item.title}
                           </Text>
-                          <View
-                            style={[
-                              styles.statusPill,
-                              isRented && styles.statusPillRented,
-                            ]}
-                          >
-                            <Text
+                          <View style={{ flexDirection: "row", gap: 4 }}>
+                            {isFlagged && (
+                              <View style={styles.statusPillFlagged}>
+                                <Text style={styles.statusPillFlaggedText}>
+                                  Flagged
+                                </Text>
+                              </View>
+                            )}
+                            <View
                               style={[
-                                styles.statusPillText,
-                                isRented && { color: "#991B1B" },
+                                styles.statusPill,
+                                isRented && styles.statusPillRented,
                               ]}
                             >
-                              {isRented ? "Rented Out" : "Available"}
-                            </Text>
+                              <Text
+                                style={[
+                                  styles.statusPillText,
+                                  isRented && { color: "#991B1B" },
+                                ]}
+                              >
+                                {isRented ? "Rented Out" : "Available"}
+                              </Text>
+                            </View>
                           </View>
                         </View>
                         <Text style={styles.listingMeta} numberOfLines={1}>
                           📍 {item.location || item.city} •{" "}
                           {item.priceLabel || `₹${item.price}`} /mo
                         </Text>
+
+                        {/* ENGAGEMENT STATS */}
+                        <View style={styles.metricsRow}>
+                          <Text style={styles.metricText}>
+                            👁️ {item.viewsCount || 0} views
+                          </Text>
+                          <Text style={styles.metricDot}>•</Text>
+                          <Text style={styles.metricText}>
+                            📞 {item.callsCount || 0} calls/WhatsApp
+                          </Text>
+                        </View>
+
                         <View style={styles.listingActionsRow}>
                           <Pressable
                             onPress={() => {
@@ -1377,7 +1399,29 @@ const styles = StyleSheet.create({
   },
   statusPillRented: { backgroundColor: "#FEE2E2" },
   statusPillText: { fontSize: 10, fontWeight: "800", color: "#065F46" },
+  statusPillFlagged: {
+    backgroundColor: "#FEF3C7",
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+    borderRadius: 6,
+  },
+  statusPillFlaggedText: { fontSize: 10, fontWeight: "800", color: "#92400E" },
   listingMeta: { fontSize: 11.5, color: "#64748B", marginTop: 2 },
+  metricsRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    marginTop: 5,
+    backgroundColor: "#F8FAFC",
+    alignSelf: "flex-start",
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: "#E2E8F0",
+  },
+  metricText: { fontSize: 11, fontWeight: "700", color: "#334155" },
+  metricDot: { fontSize: 11, color: "#94A3B8" },
   listingActionsRow: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 8 },
   miniActionBtn: {
     backgroundColor: "#F1F5F9",

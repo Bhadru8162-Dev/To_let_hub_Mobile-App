@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   View,
   Text,
@@ -11,15 +11,25 @@ import {
   Pressable,
   StatusBar,
   Linking,
+  Share,
   ActivityIndicator,
   useWindowDimensions,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+const REPORT_REASONS = [
+  "Already Rented Out",
+  "Fake Listing / Scam",
+  "Wrong Phone Number",
+  "Misleading Rent / Photos",
+];
+
 export default function PropertyDetailsScreen({
   property,
   user,
   onSendEnquiry,
+  onReportListing,
+  onIncrementMetric,
   onBack,
   isSaved,
   onToggleSave,
@@ -43,6 +53,20 @@ export default function PropertyDetailsScreen({
   const [enquirySent, setEnquirySent] = useState(false);
   const [infoModal, setInfoModal] = useState(null); // { title, msg }
 
+  // Report Listing Modal State
+  const [reportModalVisible, setReportModalVisible] = useState(false);
+  const [reportReason, setReportReason] = useState(REPORT_REASONS[0]);
+  const [reportNote, setReportNote] = useState("");
+  const [reporting, setReporting] = useState(false);
+  const [alreadyReported, setAlreadyReported] = useState(false);
+
+  // Track view count once when listing is opened
+  useEffect(() => {
+    if (property?.id && !String(property.id).startsWith("starter-")) {
+      onIncrementMetric?.(property.id, "viewsCount");
+    }
+  }, [property?.id]);
+
   if (!property) return null;
 
   const rawPhone = (property.ownerPhone || "+91 98480 12345").replace(
@@ -61,6 +85,9 @@ export default function PropertyDetailsScreen({
   ];
 
   const handleCallOwner = async () => {
+    if (property?.id && !String(property.id).startsWith("starter-")) {
+      onIncrementMetric?.(property.id, "callsCount");
+    }
     const telUrl = `tel:+${whatsappNumber}`;
     try {
       const supported = await Linking.canOpenURL(telUrl);
@@ -81,6 +108,9 @@ export default function PropertyDetailsScreen({
   };
 
   const handleWhatsAppOwner = async () => {
+    if (property?.id && !String(property.id).startsWith("starter-")) {
+      onIncrementMetric?.(property.id, "callsCount");
+    }
     const text = encodeURIComponent(
       `Hi ${property.ownerName || "Owner"}, I saw your listing "${property.title}" (${property.priceLabel}/month) in ${property.location} on ToLetHub. Is it available?`
     );
@@ -92,6 +122,78 @@ export default function PropertyDetailsScreen({
         title: "WhatsApp Unavailable",
         msg: `Message manually on: +${whatsappNumber}`,
       });
+    }
+  };
+
+  const handleOpenMaps = async () => {
+    const query = encodeURIComponent(
+      property.location || property.city || "India"
+    );
+    const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${query}`;
+    try {
+      await Linking.openURL(mapsUrl);
+    } catch (_) {
+      setInfoModal({
+        title: "Maps Unavailable",
+        msg: `Location: ${property.location || property.city}`,
+      });
+    }
+  };
+
+  const handleShareListing = async () => {
+    try {
+      await Share.share({
+        title: property.title,
+        message: `🏠 ${property.title}\n📍 ${property.location}\n💰 ${property.priceLabel}/month (${property.deposit || "2 Months"} deposit)\n📞 Contact: ${property.ownerPhone || "Check on ToLetHub"}\n\nFound on ToLetHub (Zero Brokerage)`,
+      });
+    } catch (_) {
+      setInfoModal({
+        title: "Could Not Share",
+        msg: "Sharing is not available on this device right now.",
+      });
+    }
+  };
+
+  const handleOpenVideo = async () => {
+    if (!property.videoUrl) return;
+    try {
+      await Linking.openURL(property.videoUrl);
+    } catch (_) {
+      setInfoModal({
+        title: "Could Not Open Video",
+        msg: `Video link: ${property.videoUrl}`,
+      });
+    }
+  };
+
+  const handleSubmitReport = async () => {
+    setReporting(true);
+    try {
+      if (onReportListing) {
+        await onReportListing({
+          propertyId: property.id,
+          propertyTitle: property.title,
+          ownerId: property.ownerId || "starter",
+          reporterId: user?.uid || "guest",
+          reporterName: user?.name || "Anonymous",
+          reason: reportReason,
+          note: reportNote.trim(),
+        });
+      }
+      setAlreadyReported(true);
+      setReportModalVisible(false);
+      setReportNote("");
+      setInfoModal({
+        title: "Report Submitted",
+        msg: "Thank you for helping keep ToLetHub safe. Our team will review this listing, and listings with multiple reports are flagged automatically.",
+      });
+    } catch (_) {
+      setInfoModal({
+        title: "Could Not Report",
+        msg: "Something went wrong while submitting your report. Please try again.",
+      });
+    } finally {
+      setReporting(false);
     }
   };
 
@@ -154,12 +256,20 @@ export default function PropertyDetailsScreen({
           <Text style={styles.headerTitle} numberOfLines={1}>
             Property Details
           </Text>
-          <TouchableOpacity
-            style={styles.saveIconBtn}
-            onPress={() => onToggleSave(property.id)}
-          >
-            <Text style={{ fontSize: 18 }}>{isSaved ? "❤️" : "🤍"}</Text>
-          </TouchableOpacity>
+          <View style={styles.topRightActions}>
+            <TouchableOpacity
+              style={styles.iconCircleBtn}
+              onPress={handleShareListing}
+            >
+              <Text style={{ fontSize: 15 }}>↗</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.saveIconBtn}
+              onPress={() => onToggleSave(property.id)}
+            >
+              <Text style={{ fontSize: 17 }}>{isSaved ? "❤️" : "🤍"}</Text>
+            </TouchableOpacity>
+          </View>
         </View>
       </View>
 
@@ -215,6 +325,34 @@ export default function PropertyDetailsScreen({
             >
               <Text style={styles.title}>{property.title}</Text>
               <Text style={styles.location}>📍 {property.location}</Text>
+
+              {/* QUICK ACTION CHIPS: MAPS, SHARE, VIDEO */}
+              <View style={styles.quickChipsRow}>
+                <TouchableOpacity
+                  style={styles.quickChip}
+                  onPress={handleOpenMaps}
+                >
+                  <Text style={styles.quickChipText}>🗺️ Open in Maps</Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={styles.quickChip}
+                  onPress={handleShareListing}
+                >
+                  <Text style={styles.quickChipText}>📤 Share Listing</Text>
+                </TouchableOpacity>
+
+                {property.videoUrl ? (
+                  <TouchableOpacity
+                    style={[styles.quickChip, styles.videoChip]}
+                    onPress={handleOpenVideo}
+                  >
+                    <Text style={[styles.quickChipText, { color: "#FFFFFF" }]}>
+                      ▶️ Watch Video Tour
+                    </Text>
+                  </TouchableOpacity>
+                ) : null}
+              </View>
 
               <View
                 style={[
@@ -429,11 +567,104 @@ export default function PropertyDetailsScreen({
                 )}
               </TouchableOpacity>
             </View>
+
+            {/* REPORT FAKE / ALREADY RENTED BUTTON */}
+            <TouchableOpacity
+              style={[
+                styles.reportBtn,
+                (isTablet || isDesktop) && { marginHorizontal: 0 },
+                alreadyReported && { opacity: 0.6 },
+              ]}
+              disabled={alreadyReported}
+              onPress={() => setReportModalVisible(true)}
+            >
+              <Text style={styles.reportBtnText}>
+                {alreadyReported
+                  ? "✓ Listing Reported"
+                  : "🚩 Report Fake / Already Rented"}
+              </Text>
+            </TouchableOpacity>
           </View>
         </View>
 
         <View style={{ height: 30 }} />
       </ScrollView>
+
+      {/* REPORT LISTING MODAL */}
+      <Modal
+        visible={reportModalVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setReportModalVisible(false)}
+      >
+        <Pressable
+          style={styles.modalBackdrop}
+          onPress={() => setReportModalVisible(false)}
+        >
+          <Pressable style={styles.modalCard} onPress={() => {}}>
+            <Text style={styles.modalTitle}>Report Listing</Text>
+            <Text style={styles.modalSub}>
+              Select a reason for reporting "{property.title}".
+            </Text>
+
+            <View style={styles.reasonWrap}>
+              {REPORT_REASONS.map((reason) => {
+                const active = reportReason === reason;
+                return (
+                  <Pressable
+                    key={reason}
+                    onPress={() => setReportReason(reason)}
+                    style={[
+                      styles.reasonChip,
+                      active && styles.reasonChipActive,
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.reasonChipText,
+                        active && styles.reasonChipTextActive,
+                      ]}
+                    >
+                      {active ? "✓ " : ""}
+                      {reason}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+
+            <TextInput
+              style={[styles.enquiryInput, { minHeight: 70, marginTop: 12 }]}
+              multiline
+              value={reportNote}
+              onChangeText={setReportNote}
+              placeholder="Optional details (e.g., owner said it's already taken)..."
+              placeholderTextColor="#94A3B8"
+            />
+
+            <View style={styles.modalBtnsRow}>
+              <Pressable
+                onPress={() => setReportModalVisible(false)}
+                style={styles.modalCancelBtn}
+                disabled={reporting}
+              >
+                <Text style={styles.modalCancelText}>Cancel</Text>
+              </Pressable>
+              <Pressable
+                onPress={handleSubmitReport}
+                style={styles.modalReportBtn}
+                disabled={reporting}
+              >
+                {reporting ? (
+                  <ActivityIndicator color="#FFFFFF" size="small" />
+                ) : (
+                  <Text style={styles.modalOkText}>Submit Report</Text>
+                )}
+              </Pressable>
+            </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
 
       {/* WEB-SAFE INFO MODAL */}
       <Modal
@@ -482,6 +713,15 @@ const styles = StyleSheet.create({
   },
   backBtnText: { color: "#FFFFFF", fontWeight: "700", fontSize: 12 },
   headerTitle: { color: "#FFFFFF", fontSize: 16, fontWeight: "800" },
+  topRightActions: { flexDirection: "row", alignItems: "center", gap: 8 },
+  iconCircleBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: "rgba(255,255,255,0.16)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
   saveIconBtn: {
     width: 36,
     height: 36,
@@ -534,6 +774,29 @@ const styles = StyleSheet.create({
   },
   title: { fontSize: 21, fontWeight: "900", color: "#0F172A" },
   location: { fontSize: 13, color: "#64748B", marginTop: 5 },
+  quickChipsRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+    marginTop: 12,
+  },
+  quickChip: {
+    backgroundColor: "#EFF6FF",
+    borderWidth: 1,
+    borderColor: "#BFDBFE",
+    paddingHorizontal: 11,
+    paddingVertical: 7,
+    borderRadius: 20,
+  },
+  videoChip: {
+    backgroundColor: "#0F172A",
+    borderColor: "#0F172A",
+  },
+  quickChipText: {
+    fontSize: 11.5,
+    fontWeight: "800",
+    color: "#1D4ED8",
+  },
   priceRow: {
     flexDirection: "row",
     justifyContent: "space-between",
@@ -703,6 +966,21 @@ const styles = StyleSheet.create({
     marginTop: 12,
   },
   sendBtnText: { color: "#FFFFFF", fontWeight: "800", fontSize: 14 },
+  reportBtn: {
+    marginHorizontal: 14,
+    marginTop: 12,
+    backgroundColor: "#FEF2F2",
+    borderWidth: 1,
+    borderColor: "#FECACA",
+    paddingVertical: 12,
+    borderRadius: 12,
+    alignItems: "center",
+  },
+  reportBtnText: {
+    color: "#DC2626",
+    fontSize: 12.5,
+    fontWeight: "800",
+  },
 
   // MODAL
   modalBackdrop: {
@@ -723,13 +1001,49 @@ const styles = StyleSheet.create({
     fontSize: 17,
     fontWeight: "900",
     color: "#0F172A",
-    marginBottom: 10,
+    marginBottom: 6,
+  },
+  modalSub: {
+    fontSize: 12.5,
+    color: "#64748B",
+    marginBottom: 12,
   },
   modalMessage: {
     fontSize: 13.5,
     color: "#475569",
     lineHeight: 20,
     marginBottom: 18,
+  },
+  reasonWrap: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  reasonChip: {
+    backgroundColor: "#F8FAFC",
+    borderWidth: 1,
+    borderColor: "#CBD5E1",
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: 8,
+  },
+  reasonChipActive: {
+    backgroundColor: "#FEF2F2",
+    borderColor: "#DC2626",
+  },
+  reasonChipText: { fontSize: 12, fontWeight: "700", color: "#334155" },
+  reasonChipTextActive: { color: "#DC2626" },
+  modalBtnsRow: { flexDirection: "row", gap: 10, marginTop: 14 },
+  modalCancelBtn: {
+    flex: 1,
+    backgroundColor: "#F1F5F9",
+    paddingVertical: 12,
+    borderRadius: 10,
+    alignItems: "center",
+  },
+  modalCancelText: { fontSize: 13, fontWeight: "800", color: "#475569" },
+  modalReportBtn: {
+    flex: 1,
+    backgroundColor: "#DC2626",
+    paddingVertical: 12,
+    borderRadius: 10,
+    alignItems: "center",
   },
   modalOkBtn: {
     backgroundColor: "#1D4ED8",

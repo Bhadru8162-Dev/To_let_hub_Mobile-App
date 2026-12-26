@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { View, ActivityIndicator, StyleSheet } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import * as Sentry from "@sentry/react-native";
 import { onAuthStateChanged, signOut } from "firebase/auth";
 import {
   collection,
@@ -11,9 +12,11 @@ import {
   orderBy,
   serverTimestamp,
   doc,
+  getDoc,
   setDoc,
   updateDoc,
   deleteDoc,
+  increment,
 } from "firebase/firestore";
 import { auth, db } from "./firebaseConfig";
 
@@ -29,6 +32,16 @@ import HotelsScreen from "./screens/HotelsScreen";
 import HotelDetailsScreen from "./screens/HotelDetailsScreen";
 import PostHotelScreen from "./screens/PostHotelScreen";
 import SupportScreen from "./screens/SupportScreen";
+
+// Replace with your real DSN from sentry.io before production build
+const SENTRY_DSN = "YOUR_SENTRY_DSN_HERE";
+if (SENTRY_DSN && SENTRY_DSN !== "YOUR_SENTRY_DSN_HERE") {
+  Sentry.init({
+    dsn: SENTRY_DSN,
+    tracesSampleRate: 0.2,
+    enableAutoSessionTracking: true,
+  });
+}
 
 const starterProperties = [
   {
@@ -370,7 +383,7 @@ const starterHotels = [
   },
 ];
 
-export default function App() {
+function App() {
   const [screen, setScreen] = useState("landing");
   const [user, setUser] = useState(null);
   const [authLoading, setAuthLoading] = useState(true);
@@ -680,6 +693,21 @@ export default function App() {
     }
   };
 
+  const handleIncrementMetric = async (propertyId, field) => {
+    if (!propertyId || String(propertyId).startsWith("starter-")) return;
+    try {
+      await updateDoc(doc(db, "properties", propertyId), {
+        [field]: increment(1),
+      });
+    } catch (_) {
+      setProperties((prev) =>
+        prev.map((p) =>
+          p.id === propertyId ? { ...p, [field]: (p[field] || 0) + 1 } : p
+        )
+      );
+    }
+  };
+
   const handleSendEnquiry = async (enquiryData) => {
     await addDoc(collection(db, "enquiries"), {
       ...enquiryData,
@@ -766,6 +794,22 @@ export default function App() {
       ...reportData,
       createdAt: serverTimestamp(),
     });
+
+    if (
+      reportData?.propertyId &&
+      !String(reportData.propertyId).startsWith("starter-")
+    ) {
+      const propRef = doc(db, "properties", reportData.propertyId);
+      try {
+        await updateDoc(propRef, {
+          reportCount: increment(1),
+        });
+        const snap = await getDoc(propRef);
+        if (snap.exists() && (snap.data().reportCount || 0) >= 3) {
+          await updateDoc(propRef, { flagged: true });
+        }
+      } catch (_) {}
+    }
   };
 
   const handleLogout = async () => {
@@ -844,7 +888,7 @@ export default function App() {
       {screen === "home" && (
         <HomeScreen
           user={user}
-          properties={properties}
+          properties={properties.filter((p) => !p.flagged)}
           favorites={favorites}
           onToggleFavorite={handleToggleFavorite}
           onSelectProperty={(item) => {
@@ -896,6 +940,8 @@ export default function App() {
           property={selectedProperty}
           user={user}
           onSendEnquiry={handleSendEnquiry}
+          onReportListing={handleReportListing}
+          onIncrementMetric={handleIncrementMetric}
           onBack={() => setScreen("home")}
           isSaved={
             selectedProperty ? favorites.includes(selectedProperty.id) : false
@@ -964,6 +1010,8 @@ export default function App() {
     </SafeAreaProvider>
   );
 }
+
+export default Sentry.wrap(App);
 
 const styles = StyleSheet.create({
   loadingWrap: {
