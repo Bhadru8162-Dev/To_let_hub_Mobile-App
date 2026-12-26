@@ -13,8 +13,9 @@ import {
   useWindowDimensions,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { doc, setDoc, serverTimestamp } from "firebase/firestore";
-import { db } from "../firebaseConfig";
+import { doc, setDoc, deleteDoc, serverTimestamp } from "firebase/firestore";
+import { deleteUser } from "firebase/auth";
+import { auth, db } from "../firebaseConfig";
 
 export default function TenantDashboardScreen({
   user,
@@ -37,6 +38,10 @@ export default function TenantDashboardScreen({
   const [phoneModalVisible, setPhoneModalVisible] = useState(false);
   const [phoneInput, setPhoneInput] = useState(user?.phone || "");
   const [savingPhone, setSavingPhone] = useState(false);
+
+  const [deleteModalVisible, setDeleteModalVisible] = useState(false);
+  const [deletingAccount, setDeletingAccount] = useState(false);
+
   const [infoModal, setInfoModal] = useState(null);
 
   useEffect(() => {
@@ -81,6 +86,39 @@ export default function TenantDashboardScreen({
       });
     } finally {
       setSavingPhone(false);
+    }
+  };
+
+  const handleDeleteAccount = async () => {
+    setDeletingAccount(true);
+    try {
+      if (user?.uid) {
+        try {
+          await deleteDoc(doc(db, "users", user.uid));
+        } catch (_) {}
+      }
+
+      if (auth.currentUser) {
+        await deleteUser(auth.currentUser);
+      }
+
+      setDeleteModalVisible(false);
+      onLogout?.();
+    } catch (error) {
+      setDeleteModalVisible(false);
+      if (error?.code === "auth/requires-recent-login") {
+        setInfoModal({
+          title: "Please Sign In Again",
+          msg: "For your security, please log out, log back in, and then try deleting your account.",
+        });
+      } else {
+        setInfoModal({
+          title: "Could Not Delete Account",
+          msg: "Something went wrong while deleting your account. Please try again or contact support.",
+        });
+      }
+    } finally {
+      setDeletingAccount(false);
     }
   };
 
@@ -467,6 +505,18 @@ export default function TenantDashboardScreen({
             >
               <Text style={styles.logoutBtnText}>Log Out from ToLetHub</Text>
             </Pressable>
+
+            <Pressable
+              onPress={() => setDeleteModalVisible(true)}
+              style={({ hovered }) => [
+                styles.deleteAccountBtn,
+                hovered && { opacity: 0.7 },
+              ]}
+            >
+              <Text style={styles.deleteAccountText}>
+                Delete My Account Permanently
+              </Text>
+            </Pressable>
           </View>
         </View>
         <View style={{ height: 28 }} />
@@ -518,6 +568,47 @@ export default function TenantDashboardScreen({
                   <ActivityIndicator color="#FFFFFF" />
                 ) : (
                   <Text style={styles.modalSaveText}>Save Number</Text>
+                )}
+              </Pressable>
+            </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
+
+      {/* DELETE ACCOUNT CONFIRMATION MODAL */}
+      <Modal
+        visible={deleteModalVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setDeleteModalVisible(false)}
+      >
+        <Pressable
+          style={styles.modalBackdrop}
+          onPress={() => !deletingAccount && setDeleteModalVisible(false)}
+        >
+          <Pressable style={styles.modalCard} onPress={() => {}}>
+            <Text style={styles.modalTitle}>Delete Account?</Text>
+            <Text style={styles.modalMessage}>
+              This will permanently delete your ToLetHub account, saved homes,
+              and profile data. This action cannot be undone.
+            </Text>
+            <View style={styles.modalBtnsRow}>
+              <Pressable
+                onPress={() => setDeleteModalVisible(false)}
+                style={styles.modalCancelBtn}
+                disabled={deletingAccount}
+              >
+                <Text style={styles.modalCancelText}>Cancel</Text>
+              </Pressable>
+              <Pressable
+                onPress={handleDeleteAccount}
+                style={styles.modalDeleteBtn}
+                disabled={deletingAccount}
+              >
+                {deletingAccount ? (
+                  <ActivityIndicator color="#FFFFFF" />
+                ) : (
+                  <Text style={styles.modalSaveText}>Delete Forever</Text>
                 )}
               </Pressable>
             </View>
@@ -794,6 +885,17 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   logoutBtnText: { color: "#DC2626", fontSize: 14, fontWeight: "900" },
+  deleteAccountBtn: {
+    marginTop: 12,
+    paddingVertical: 10,
+    alignItems: "center",
+  },
+  deleteAccountText: {
+    color: "#94A3B8",
+    fontSize: 12.5,
+    fontWeight: "700",
+    textDecorationLine: "underline",
+  },
   modalBackdrop: {
     flex: 1,
     backgroundColor: "rgba(15,23,42,0.7)",
@@ -832,6 +934,13 @@ const styles = StyleSheet.create({
   modalSaveBtn: {
     flex: 1,
     backgroundColor: "#1D4ED8",
+    paddingVertical: 12,
+    borderRadius: 10,
+    alignItems: "center",
+  },
+  modalDeleteBtn: {
+    flex: 1,
+    backgroundColor: "#DC2626",
     paddingVertical: 12,
     borderRadius: 10,
     alignItems: "center",
