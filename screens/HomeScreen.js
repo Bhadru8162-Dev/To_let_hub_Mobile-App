@@ -1,4 +1,4 @@
-import React, { useState, useRef } from "react";
+import React, { useState, useRef, useMemo } from "react";
 import {
   View,
   Text,
@@ -20,7 +20,7 @@ import * as Location from "expo-location";
 const FALLBACK_IMAGE =
   "https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?w=800";
 
-const categories = [
+const CATEGORIES = [
   { name: "All", icon: "⌂", sub: "Every listing" },
   { name: "Family", icon: "🏡", sub: "Homes & Flats" },
   { name: "Bachelor", icon: "🎓", sub: "Bachelor stays" },
@@ -138,25 +138,33 @@ const CITIES_DATA = [
   },
 ];
 
-const budgetFilters = [
+const BUDGET_FILTERS = [
   "Any Budget",
   "Under ₹8k",
   "₹8k - ₹15k",
   "₹15k - ₹25k",
   "₹25k+",
 ];
-const furnishingFilters = [
+
+const FURNISHING_FILTERS = [
   "Any Furnishing",
   "Fully Furnished",
   "Semi-Furnished",
   "Unfurnished",
 ];
-const parkingFilters = ["Any Parking", "Bike Only", "Car Only", "Bike & Car"];
+
+const PARKING_FILTERS = ["Any Parking", "Bike Only", "Car Only", "Bike & Car"];
+
+const SORT_OPTIONS = [
+  { id: "newest", label: "Newest First" },
+  { id: "price_asc", label: "Rent: Low to High" },
+  { id: "price_desc", label: "Rent: High to Low" },
+];
 
 export default function HomeScreen({
   user,
-  properties,
-  favorites,
+  properties = [],
+  favorites = [],
   onToggleFavorite,
   onSelectProperty,
   onOpenHotels,
@@ -180,77 +188,134 @@ export default function HomeScreen({
   const scrollViewRef = useRef(null);
   const [selectedCityObj, setSelectedCityObj] = useState(CITIES_DATA[0]);
   const [cityModalVisible, setCityModalVisible] = useState(false);
+  const [filterModalVisible, setFilterModalVisible] = useState(false);
   const [cityQuery, setCityQuery] = useState("");
   const [search, setSearch] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("All");
   const [selectedBudget, setSelectedBudget] = useState("Any Budget");
   const [selectedFurnishing, setSelectedFurnishing] = useState("Any Furnishing");
   const [selectedParking, setSelectedParking] = useState("Any Parking");
+  const [sortBy, setSortBy] = useState("newest");
   const [ownerOnly, setOwnerOnly] = useState(false);
   const [activeTab, setActiveTab] = useState("Home");
   const [locating, setLocating] = useState(false);
   const [locationNotice, setLocationNotice] = useState("");
 
-  const filteredCities = CITIES_DATA.filter(
-    (c) =>
-      c.city.toLowerCase().includes(cityQuery.toLowerCase()) ||
-      c.state.toLowerCase().includes(cityQuery.toLowerCase())
-  );
+  const activeFilterCount = useMemo(() => {
+    let count = 0;
+    if (selectedCategory !== "All") count += 1;
+    if (selectedBudget !== "Any Budget") count += 1;
+    if (selectedFurnishing !== "Any Furnishing") count += 1;
+    if (selectedParking !== "Any Parking") count += 1;
+    if (ownerOnly) count += 1;
+    if (sortBy !== "newest") count += 1;
+    return count;
+  }, [
+    selectedCategory,
+    selectedBudget,
+    selectedFurnishing,
+    selectedParking,
+    ownerOnly,
+    sortBy,
+  ]);
 
-  const filteredProperties = properties.filter((item) => {
-    const locStr = (item.location || "").toLowerCase();
-    const titleStr = (item.title || "").toLowerCase();
-    const itemFurnishing = item.furnishing || "Semi-Furnished";
-    const itemParking = item.parking || "Bike & Car";
-    const isDirectOwner = (item.listedBy || "Owner") === "Owner";
-
-    const matchesCity =
-      selectedCityObj.city === "All India" ||
-      locStr.includes(selectedCityObj.city.toLowerCase()) ||
-      (selectedCityObj.city === "Delhi NCR" &&
-        (locStr.includes("delhi") ||
-          locStr.includes("gurgaon") ||
-          locStr.includes("noida")));
-
-    const matchesSearch =
-      titleStr.includes(search.toLowerCase()) ||
-      locStr.includes(search.toLowerCase());
-
-    const matchesCategory =
-      selectedCategory === "All" || item.type === selectedCategory;
-
-    const matchesFurnishing =
-      selectedFurnishing === "Any Furnishing" ||
-      itemFurnishing === selectedFurnishing;
-
-    const matchesParking =
-      selectedParking === "Any Parking" || itemParking === selectedParking;
-
-    const matchesOwner = !ownerOnly || isDirectOwner;
-
-    const numericPrice = Number(item.price) || 0;
-    let matchesBudget = true;
-    if (selectedBudget === "Under ₹8k") matchesBudget = numericPrice < 8000;
-    if (selectedBudget === "₹8k - ₹15k")
-      matchesBudget = numericPrice >= 8000 && numericPrice <= 15000;
-    if (selectedBudget === "₹15k - ₹25k")
-      matchesBudget = numericPrice > 15000 && numericPrice <= 25000;
-    if (selectedBudget === "₹25k+") matchesBudget = numericPrice > 25000;
-
-    if (activeTab === "Saved") {
-      return favorites.includes(item.id) && matchesSearch;
-    }
-
-    return (
-      matchesCity &&
-      matchesSearch &&
-      matchesCategory &&
-      matchesBudget &&
-      matchesFurnishing &&
-      matchesParking &&
-      matchesOwner
+  const filteredCities = useMemo(() => {
+    const q = cityQuery.trim().toLowerCase();
+    if (!q) return CITIES_DATA;
+    return CITIES_DATA.filter(
+      (c) =>
+        c.city.toLowerCase().includes(q) ||
+        c.state.toLowerCase().includes(q) ||
+        c.localities.some((loc) => loc.toLowerCase().includes(q))
     );
-  });
+  }, [cityQuery]);
+
+  const filteredProperties = useMemo(() => {
+    const q = search.trim().toLowerCase();
+
+    const list = properties.filter((item) => {
+      const locStr = (item.location || "").toLowerCase();
+      const titleStr = (item.title || "").toLowerCase();
+      const itemFurnishing = item.furnishing || "Semi-Furnished";
+      const itemParking = item.parking || "Bike & Car";
+      const isDirectOwner = (item.listedBy || "Owner") === "Owner";
+
+      const matchesSearch =
+        !q || titleStr.includes(q) || locStr.includes(q);
+
+      if (activeTab === "Saved") {
+        return favorites.includes(item.id) && matchesSearch;
+      }
+
+      const matchesCity =
+        selectedCityObj.city === "All India" ||
+        locStr.includes(selectedCityObj.city.toLowerCase()) ||
+        (selectedCityObj.city === "Delhi NCR" &&
+          (locStr.includes("delhi") ||
+            locStr.includes("gurgaon") ||
+            locStr.includes("noida")));
+
+      const matchesCategory =
+        selectedCategory === "All" || item.type === selectedCategory;
+
+      const matchesFurnishing =
+        selectedFurnishing === "Any Furnishing" ||
+        itemFurnishing === selectedFurnishing;
+
+      const matchesParking =
+        selectedParking === "Any Parking" || itemParking === selectedParking;
+
+      const matchesOwner = !ownerOnly || isDirectOwner;
+
+      const numericPrice = Number(item.price);
+      const hasPrice = Number.isFinite(numericPrice) && numericPrice > 0;
+      let matchesBudget = true;
+      if (selectedBudget === "Under ₹8k")
+        matchesBudget = hasPrice && numericPrice < 8000;
+      if (selectedBudget === "₹8k - ₹15k")
+        matchesBudget =
+          hasPrice && numericPrice >= 8000 && numericPrice <= 15000;
+      if (selectedBudget === "₹15k - ₹25k")
+        matchesBudget =
+          hasPrice && numericPrice > 15000 && numericPrice <= 25000;
+      if (selectedBudget === "₹25k+")
+        matchesBudget = hasPrice && numericPrice > 25000;
+
+      return (
+        matchesCity &&
+        matchesSearch &&
+        matchesCategory &&
+        matchesBudget &&
+        matchesFurnishing &&
+        matchesParking &&
+        matchesOwner
+      );
+    });
+
+    if (sortBy === "price_asc") {
+      return [...list].sort(
+        (a, b) => (Number(a.price) || Number.MAX_SAFE_INTEGER) - (Number(b.price) || Number.MAX_SAFE_INTEGER)
+      );
+    }
+    if (sortBy === "price_desc") {
+      return [...list].sort(
+        (a, b) => (Number(b.price) || 0) - (Number(a.price) || 0)
+      );
+    }
+    return list;
+  }, [
+    properties,
+    favorites,
+    activeTab,
+    selectedCityObj,
+    search,
+    selectedCategory,
+    selectedBudget,
+    selectedFurnishing,
+    selectedParking,
+    ownerOnly,
+    sortBy,
+  ]);
 
   const handleSelectCity = (cityObj) => {
     setSelectedCityObj(cityObj);
@@ -324,7 +389,7 @@ export default function HomeScreen({
         setSearch("");
         setLocationNotice(`Showing homes in ${match.city}`);
       } else {
-        setSelectedCityObj(CITIES_DATA[0]); // All India fallback
+        setSelectedCityObj(CITIES_DATA[0]);
         setSearch(detectedCity);
         setLocationNotice(
           `Detected ${detectedCity}${detectedState ? `, ${detectedState}` : ""} — searching nearby`
@@ -342,11 +407,14 @@ export default function HomeScreen({
   };
 
   const resetAllFilters = () => {
-    handleSelectCity(CITIES_DATA[0]);
+    setSelectedCityObj(CITIES_DATA[0]);
+    setSearch("");
+    setLocationNotice("");
     setSelectedCategory("All");
     setSelectedBudget("Any Budget");
     setSelectedFurnishing("Any Furnishing");
     setSelectedParking("Any Parking");
+    setSortBy("newest");
     setOwnerOnly(false);
   };
 
@@ -355,8 +423,11 @@ export default function HomeScreen({
     scrollViewRef.current?.scrollTo({ y: 0, animated: true });
   };
 
+  const currentSortLabel =
+    SORT_OPTIONS.find((s) => s.id === sortBy)?.label || "Sort";
+
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={["top"]}>
       <StatusBar backgroundColor="#0F172A" barStyle="light-content" />
 
       {/* TOP HEADER */}
@@ -393,7 +464,10 @@ export default function HomeScreen({
                 onPress={onOpenProfile}
                 style={({ hovered }) => [
                   styles.profileAvatarBtn,
-                  hovered && { borderColor: "#FFFFFF", transform: [{ scale: 1.05 }] },
+                  hovered && {
+                    borderColor: "#FFFFFF",
+                    transform: [{ scale: 1.05 }],
+                  },
                 ]}
               >
                 <Text style={styles.profileAvatarText}>
@@ -418,8 +492,8 @@ export default function HomeScreen({
               onChangeText={setSearch}
             />
             {search.length > 0 && (
-              <Pressable onPress={() => setSearch("")}>
-                <Text style={{ color: "#64748B", fontWeight: "800" }}>✕</Text>
+              <Pressable onPress={() => setSearch("")} hitSlop={8}>
+                <Text style={styles.clearSearchBtn}>✕</Text>
               </Pressable>
             )}
           </View>
@@ -428,7 +502,7 @@ export default function HomeScreen({
           <View style={styles.modeSwitchRow}>
             <Pressable style={[styles.modePill, styles.modePillActive]}>
               <Text style={[styles.modePillText, styles.modePillTextActive]}>
-                🏠 Rentals & PGs
+                🏠 Zero-Brokerage Rentals
               </Text>
             </Pressable>
             <Pressable
@@ -449,7 +523,9 @@ export default function HomeScreen({
           {activeTab !== "Saved" && (
             <>
               {/* EXPLORE BY CATEGORY */}
-              <View style={[styles.section, { paddingHorizontal: isMobile ? 16 : 24 }]}>
+              <View
+                style={[styles.section, { paddingHorizontal: isMobile ? 16 : 24 }]}
+              >
                 <Text style={styles.kicker}>EXPLORE BY CATEGORY</Text>
                 <Text style={styles.sectionTitle}>Find What You Need</Text>
 
@@ -458,7 +534,7 @@ export default function HomeScreen({
                   showsHorizontalScrollIndicator={false}
                   style={{ marginTop: 12 }}
                 >
-                  {categories.map((cat) => {
+                  {CATEGORIES.map((cat) => {
                     const active = selectedCategory === cat.name;
                     return (
                       <Pressable
@@ -494,7 +570,9 @@ export default function HomeScreen({
               </View>
 
               {/* POPULAR LOCATIONS */}
-              <View style={[styles.section, { paddingHorizontal: isMobile ? 16 : 24 }]}>
+              <View
+                style={[styles.section, { paddingHorizontal: isMobile ? 16 : 24 }]}
+              >
                 <View style={styles.sectionHeaderRow}>
                   <View>
                     <Text style={styles.kicker}>POPULAR LOCATIONS</Text>
@@ -543,15 +621,37 @@ export default function HomeScreen({
                 </ScrollView>
               </View>
 
-              {/* OWNER ONLY + BUDGET FILTER PILLS */}
+              {/* COMPACT FILTER & SORT BAR */}
               <View style={styles.budgetRow}>
                 <ScrollView
                   horizontal
                   showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={{ paddingHorizontal: isMobile ? 16 : 24 }}
+                  contentContainerStyle={{
+                    paddingHorizontal: isMobile ? 16 : 24,
+                    alignItems: "center",
+                  }}
                 >
                   <Pressable
-                    onPress={() => setOwnerOnly(!ownerOnly)}
+                    onPress={() => setFilterModalVisible(true)}
+                    style={({ hovered }) => [
+                      styles.filterTriggerBtn,
+                      activeFilterCount > 0 && styles.filterTriggerBtnActive,
+                      hovered && { borderColor: "#1D4ED8" },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.filterTriggerText,
+                        activeFilterCount > 0 && { color: "#FFFFFF" },
+                      ]}
+                    >
+                      ⚙ Filters & Sort
+                      {activeFilterCount > 0 ? ` (${activeFilterCount})` : ""}
+                    </Text>
+                  </Pressable>
+
+                  <Pressable
+                    onPress={() => setOwnerOnly((prev) => !prev)}
                     style={({ hovered }) => [
                       styles.ownerTogglePill,
                       ownerOnly && styles.ownerTogglePillActive,
@@ -568,7 +668,7 @@ export default function HomeScreen({
                     </Text>
                   </Pressable>
 
-                  {budgetFilters.map((budget) => {
+                  {BUDGET_FILTERS.map((budget) => {
                     const active = selectedBudget === budget;
                     return (
                       <Pressable
@@ -593,76 +693,34 @@ export default function HomeScreen({
                   })}
                 </ScrollView>
               </View>
-
-              {/* FURNISHING & PARKING FILTER PILLS */}
-              <View style={{ marginTop: 10 }}>
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={{ paddingHorizontal: isMobile ? 16 : 24 }}
-                >
-                  {furnishingFilters.map((furn) => {
-                    const active = selectedFurnishing === furn;
-                    return (
-                      <Pressable
-                        key={furn}
-                        onPress={() => setSelectedFurnishing(furn)}
-                        style={({ hovered }) => [
-                          styles.furnPill,
-                          active && styles.furnPillActive,
-                          !active && hovered && { borderColor: "#1D4ED8" },
-                        ]}
-                      >
-                        <Text
-                          style={[
-                            styles.furnText,
-                            active && styles.furnTextActive,
-                          ]}
-                        >
-                          🪑 {furn}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
-
-                  {parkingFilters.map((park) => {
-                    const active = selectedParking === park;
-                    return (
-                      <Pressable
-                        key={park}
-                        onPress={() => setSelectedParking(park)}
-                        style={({ hovered }) => [
-                          styles.furnPill,
-                          active && styles.furnPillActive,
-                          !active && hovered && { borderColor: "#1D4ED8" },
-                        ]}
-                      >
-                        <Text
-                          style={[
-                            styles.furnText,
-                            active && styles.furnTextActive,
-                          ]}
-                        >
-                          🅿️ {park}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
-                </ScrollView>
-              </View>
             </>
           )}
 
           {/* LATEST PROPERTIES FEED */}
-          <View style={[styles.feedSection, { paddingHorizontal: isMobile ? 16 : 24 }]}>
-            <Text style={styles.kicker}>
-              {activeTab === "Saved" ? "WISHLIST" : "LATEST PROPERTIES"}
-            </Text>
-            <Text style={styles.sectionTitle}>
-              {activeTab === "Saved"
-                ? `Saved Properties (${filteredProperties.length})`
-                : `Available Listings (${filteredProperties.length})`}
-            </Text>
+          <View
+            style={[styles.feedSection, { paddingHorizontal: isMobile ? 16 : 24 }]}
+          >
+            <View style={styles.sectionHeaderRow}>
+              <View>
+                <Text style={styles.kicker}>
+                  {activeTab === "Saved" ? "WISHLIST" : "LATEST PROPERTIES"}
+                </Text>
+                <Text style={styles.sectionTitle}>
+                  {activeTab === "Saved"
+                    ? `Saved Properties (${filteredProperties.length})`
+                    : `Available Listings (${filteredProperties.length})`}
+                </Text>
+              </View>
+
+              {activeTab !== "Saved" && (
+                <Pressable
+                  onPress={() => setFilterModalVisible(true)}
+                  style={styles.sortInlinePill}
+                >
+                  <Text style={styles.sortInlineText}>⇅ {currentSortLabel}</Text>
+                </Pressable>
+              )}
+            </View>
 
             {filteredProperties.length === 0 ? (
               <View style={styles.emptyBox}>
@@ -686,23 +744,27 @@ export default function HomeScreen({
               </View>
             ) : (
               <View
-                style={[
-                  styles.cardsGrid,
-                  !isMobile && styles.cardsGridMulti,
-                ]}
+                style={[styles.cardsGrid, !isMobile && styles.cardsGridMulti]}
               >
                 {filteredProperties.map((item, index) => {
                   const isSaved = favorites.includes(item.id);
+                  const photoCount = Array.isArray(item.images)
+                    ? item.images.length
+                    : 0;
                   const displayImage =
-                    item.image && item.image.trim().length > 0
+                    (Array.isArray(item.images) && item.images[0]) ||
+                    (item.image && item.image.trim().length > 0
                       ? item.image
-                      : FALLBACK_IMAGE;
+                      : FALLBACK_IMAGE);
+
+                  const numericPrice = Number(item.price);
                   const displayPrice =
                     item.priceLabel && item.priceLabel.trim().length > 0
                       ? item.priceLabel
-                      : item.price
-                      ? `₹${Number(item.price).toLocaleString("en-IN")}`
+                      : Number.isFinite(numericPrice) && numericPrice > 0
+                      ? `₹${numericPrice.toLocaleString("en-IN")}`
                       : "On Request";
+
                   const displayType =
                     item.type && item.type.trim().length > 0
                       ? item.type
@@ -720,6 +782,7 @@ export default function HomeScreen({
                       ? item.area
                       : "Standard";
                   const displayFurnishing = item.furnishing || "Semi-Furnished";
+                  const isOwner = (item.listedBy || "Owner") === "Owner";
 
                   const normalizedItem = {
                     ...item,
@@ -753,19 +816,32 @@ export default function HomeScreen({
                               {displayType}
                             </Text>
                           </View>
-                          <View style={styles.photoBadge}>
-                            <Text style={styles.photoBadgeText}>
-                              {(item.listedBy || "Owner") === "Owner"
-                                ? "✓ Direct Owner"
-                                : "Broker"}
-                            </Text>
+
+                          <View style={styles.bottomBadgesRow}>
+                            <View style={styles.photoBadge}>
+                              <Text style={styles.photoBadgeText}>
+                                {isOwner ? "✓ Zero Brokerage" : "Broker"}
+                              </Text>
+                            </View>
+                            {photoCount > 1 && (
+                              <View style={styles.photoCountBadge}>
+                                <Text style={styles.photoCountText}>
+                                  📷 {photoCount}
+                                </Text>
+                              </View>
+                            )}
                           </View>
+
                           <Pressable
                             style={({ hovered }) => [
                               styles.favBtn,
-                              hovered && { transform: [{ scale: 1.1 }] },
+                              isSaved && styles.favBtnSaved,
+                              hovered && { transform: [{ scale: 1.08 }] },
                             ]}
-                            onPress={() => onToggleFavorite(item.id)}
+                            onPress={(e) => {
+                              e?.stopPropagation?.();
+                              onToggleFavorite(item.id);
+                            }}
                           >
                             <Text style={{ fontSize: 17 }}>
                               {isSaved ? "❤️" : "♡"}
@@ -782,7 +858,7 @@ export default function HomeScreen({
                               <Text style={styles.cardPrice}>
                                 {displayPrice}
                                 {displayPrice !== "On Request" && (
-                                  <Text style={styles.perMo}> / month</Text>
+                                  <Text style={styles.perMo}> / mo</Text>
                                 )}
                               </Text>
                             </View>
@@ -793,13 +869,19 @@ export default function HomeScreen({
 
                             <View style={styles.specsRow}>
                               <View style={styles.specPill}>
-                                <Text style={styles.specText}>🛏️ {displayBeds}</Text>
+                                <Text style={styles.specText}>
+                                  🛏️ {displayBeds}
+                                </Text>
                               </View>
                               <View style={styles.specPill}>
-                                <Text style={styles.specText}>🚿 {displayBaths}</Text>
+                                <Text style={styles.specText}>
+                                  🚿 {displayBaths}
+                                </Text>
                               </View>
                               <View style={styles.specPill}>
-                                <Text style={styles.specText}>📐 {displayArea}</Text>
+                                <Text style={styles.specText}>
+                                  📐 {displayArea}
+                                </Text>
                               </View>
                               <View style={styles.furnSpecPill}>
                                 <Text style={styles.furnSpecText}>
@@ -826,10 +908,7 @@ export default function HomeScreen({
                       {/* NATIVE SPONSORED AD SLOT (EVERY 6 LISTINGS) */}
                       {(index + 1) % 6 === 0 && (
                         <View
-                          style={[
-                            styles.sponsoredCard,
-                            { width: cardWidth },
-                          ]}
+                          style={[styles.sponsoredCard, { width: cardWidth }]}
                         >
                           <View style={styles.sponsoredBadge}>
                             <Text style={styles.sponsoredBadgeText}>
@@ -932,8 +1011,8 @@ export default function HomeScreen({
             <View style={styles.cta}>
               <Text style={styles.ctaTitle}>Have a Property to Rent?</Text>
               <Text style={styles.ctaDesc}>
-                List your property on ToLetHub and reach potential tenants
-                across India easily.
+                List your property on ToLetHub with zero brokerage and reach
+                tenants across India easily.
               </Text>
 
               <Pressable
@@ -967,7 +1046,9 @@ export default function HomeScreen({
                 </View>
                 <View>
                   <Text style={styles.logoTitle}>ToLetHub</Text>
-                  <Text style={styles.logoSub}>Find Your Perfect Home</Text>
+                  <Text style={styles.logoSub}>
+                    Zero-Brokerage Homes & Stays
+                  </Text>
                 </View>
               </View>
 
@@ -1102,7 +1183,7 @@ export default function HomeScreen({
               ]}
             >
               <Text style={styles.copyright}>
-                © 2026 ToLetHub. All rights reserved.
+                © 2026 ToLetHub · Tanvik Technologies. All rights reserved.
               </Text>
 
               <View style={styles.legalLinks}>
@@ -1121,10 +1202,7 @@ export default function HomeScreen({
       {/* BOTTOM NAVIGATION BAR */}
       <View style={styles.bottomBar}>
         <View style={[contentContainer, styles.bottomBarInner]}>
-          <Pressable
-            style={styles.navTab}
-            onPress={() => setActiveTab("Home")}
-          >
+          <Pressable style={styles.navTab} onPress={() => setActiveTab("Home")}>
             <Text style={styles.navIcon}>⌂</Text>
             <Text
               style={[
@@ -1136,10 +1214,7 @@ export default function HomeScreen({
             </Text>
           </Pressable>
 
-          <Pressable
-            style={styles.navTab}
-            onPress={() => setActiveTab("Saved")}
-          >
+          <Pressable style={styles.navTab} onPress={() => setActiveTab("Saved")}>
             <Text style={styles.navIcon}>♡</Text>
             <Text
               style={[
@@ -1151,10 +1226,7 @@ export default function HomeScreen({
             </Text>
           </Pressable>
 
-          <Pressable
-            style={styles.navTab}
-            onPress={() => onOpenHotels?.()}
-          >
+          <Pressable style={styles.navTab} onPress={() => onOpenHotels?.()}>
             <Text style={styles.navIcon}>🏨</Text>
             <Text style={styles.navLabel}>Hotels</Text>
           </Pressable>
@@ -1170,6 +1242,128 @@ export default function HomeScreen({
           </Pressable>
         </View>
       </View>
+
+      {/* FILTERS & SORT MODAL */}
+      <Modal
+        visible={filterModalVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setFilterModalVisible(false)}
+      >
+        <Pressable
+          style={styles.modalBackdrop}
+          onPress={() => setFilterModalVisible(false)}
+        >
+          <Pressable style={styles.modalCard} onPress={() => {}}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Filters & Sort</Text>
+              <Pressable
+                onPress={() => setFilterModalVisible(false)}
+                style={styles.modalCloseBtn}
+              >
+                <Text style={styles.modalCloseText}>✕</Text>
+              </Pressable>
+            </View>
+
+            <ScrollView style={{ maxHeight: 420 }} showsVerticalScrollIndicator={false}>
+              <Text style={styles.filterGroupLabel}>Sort By</Text>
+              <View style={styles.filterWrapRow}>
+                {SORT_OPTIONS.map((opt) => {
+                  const active = sortBy === opt.id;
+                  return (
+                    <Pressable
+                      key={opt.id}
+                      onPress={() => setSortBy(opt.id)}
+                      style={[
+                        styles.modalChip,
+                        active && styles.modalChipActive,
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.modalChipText,
+                          active && styles.modalChipTextActive,
+                        ]}
+                      >
+                        {opt.label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+
+              <Text style={styles.filterGroupLabel}>Furnishing</Text>
+              <View style={styles.filterWrapRow}>
+                {FURNISHING_FILTERS.map((furn) => {
+                  const active = selectedFurnishing === furn;
+                  return (
+                    <Pressable
+                      key={furn}
+                      onPress={() => setSelectedFurnishing(furn)}
+                      style={[
+                        styles.modalChip,
+                        active && styles.modalChipActive,
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.modalChipText,
+                          active && styles.modalChipTextActive,
+                        ]}
+                      >
+                        {furn}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+
+              <Text style={styles.filterGroupLabel}>Parking</Text>
+              <View style={styles.filterWrapRow}>
+                {PARKING_FILTERS.map((park) => {
+                  const active = selectedParking === park;
+                  return (
+                    <Pressable
+                      key={park}
+                      onPress={() => setSelectedParking(park)}
+                      style={[
+                        styles.modalChip,
+                        active && styles.modalChipActive,
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.modalChipText,
+                          active && styles.modalChipTextActive,
+                        ]}
+                      >
+                        {park}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </ScrollView>
+
+            <View style={styles.modalFooterActions}>
+              <Pressable
+                onPress={resetAllFilters}
+                style={styles.modalResetBtn}
+              >
+                <Text style={styles.modalResetText}>Reset All</Text>
+              </Pressable>
+              <Pressable
+                onPress={() => setFilterModalVisible(false)}
+                style={styles.modalApplyBtn}
+              >
+                <Text style={styles.modalApplyText}>
+                  Show {filteredProperties.length} Homes
+                </Text>
+              </Pressable>
+            </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
 
       {/* PAN-INDIA CITY & STATE SELECTOR MODAL */}
       <Modal
@@ -1195,7 +1389,7 @@ export default function HomeScreen({
 
             <TextInput
               style={styles.modalSearch}
-              placeholder="Search any city or state..."
+              placeholder="Search city, state, or locality..."
               placeholderTextColor="#94A3B8"
               value={cityQuery}
               onChangeText={setCityQuery}
@@ -1294,6 +1488,7 @@ const styles = StyleSheet.create({
   },
   searchEmoji: { fontSize: 18, color: "#1D4ED8", fontWeight: "900" },
   searchField: { flex: 1, marginLeft: 10, fontSize: 13, color: "#0F172A" },
+  clearSearchBtn: { color: "#64748B", fontWeight: "800", paddingLeft: 8 },
 
   modeSwitchRow: {
     flexDirection: "row",
@@ -1339,6 +1534,19 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   resetText: { fontSize: 12, fontWeight: "800", color: "#EF4444" },
+  sortInlinePill: {
+    backgroundColor: "#EFF6FF",
+    borderWidth: 1,
+    borderColor: "#BFDBFE",
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 8,
+  },
+  sortInlineText: {
+    fontSize: 11,
+    fontWeight: "800",
+    color: "#1D4ED8",
+  },
 
   catPillCard: {
     width: 124,
@@ -1376,6 +1584,24 @@ const styles = StyleSheet.create({
   locChipText: { fontSize: 12, fontWeight: "700", color: "#0F172A" },
 
   budgetRow: { marginTop: 16 },
+  filterTriggerBtn: {
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 8,
+    backgroundColor: "#0F172A",
+    borderWidth: 1,
+    borderColor: "#0F172A",
+    marginRight: 8,
+  },
+  filterTriggerBtnActive: {
+    backgroundColor: "#2563EB",
+    borderColor: "#2563EB",
+  },
+  filterTriggerText: {
+    fontSize: 11,
+    fontWeight: "800",
+    color: "#FFFFFF",
+  },
   ownerTogglePill: {
     paddingHorizontal: 12,
     paddingVertical: 7,
@@ -1404,19 +1630,6 @@ const styles = StyleSheet.create({
   budgetPillActive: { backgroundColor: "#1D4ED8" },
   budgetText: { fontSize: 11, fontWeight: "700", color: "#475569" },
   budgetTextActive: { color: "#FFFFFF" },
-
-  furnPill: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 8,
-    backgroundColor: "#FFFFFF",
-    borderWidth: 1,
-    borderColor: "#CBD5E1",
-    marginRight: 8,
-  },
-  furnPillActive: { backgroundColor: "#0F172A", borderColor: "#0F172A" },
-  furnText: { fontSize: 11, fontWeight: "700", color: "#334155" },
-  furnTextActive: { color: "#FFFFFF" },
 
   feedSection: { paddingHorizontal: 16, marginTop: 20 },
   cardsGrid: { marginTop: 14, gap: 16 },
@@ -1464,7 +1677,7 @@ const styles = StyleSheet.create({
     transform: [{ translateY: -3 }],
     elevation: 4,
   },
-  cardImage: { width: "100%", height: 190, backgroundColor: "#E2E8F0" },
+  cardImage: { width: "100%", height: 196, backgroundColor: "#E2E8F0" },
   badgeLeft: {
     position: "absolute",
     top: 12,
@@ -1475,16 +1688,29 @@ const styles = StyleSheet.create({
     borderRadius: 8,
   },
   badgeLeftText: { color: "#FFFFFF", fontSize: 10, fontWeight: "800" },
-  photoBadge: {
+  bottomBadgesRow: {
     position: "absolute",
     bottom: 12,
     left: 12,
-    backgroundColor: "rgba(16, 185, 129, 0.92)",
+    right: 12,
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
+  photoBadge: {
+    backgroundColor: "rgba(16, 185, 129, 0.94)",
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 8,
   },
   photoBadgeText: { color: "#FFFFFF", fontSize: 10, fontWeight: "800" },
+  photoCountBadge: {
+    backgroundColor: "rgba(15, 23, 42, 0.78)",
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 8,
+  },
+  photoCountText: { color: "#FFFFFF", fontSize: 10, fontWeight: "800" },
   favBtn: {
     position: "absolute",
     top: 12,
@@ -1495,6 +1721,10 @@ const styles = StyleSheet.create({
     backgroundColor: "#FFFFFF",
     alignItems: "center",
     justifyContent: "center",
+  },
+  favBtnSaved: {
+    borderWidth: 1.5,
+    borderColor: "#FECDD3",
   },
   cardContent: { padding: 16, flex: 1, justifyContent: "space-between" },
   titlePriceRow: {
@@ -1779,7 +2009,7 @@ const styles = StyleSheet.create({
   },
   modalCard: {
     width: "100%",
-    maxWidth: 400,
+    maxWidth: 440,
     backgroundColor: "#FFFFFF",
     borderRadius: 20,
     padding: 18,
@@ -1800,6 +2030,67 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   modalCloseText: { color: "#475569", fontWeight: "900", fontSize: 12 },
+  filterGroupLabel: {
+    fontSize: 12,
+    fontWeight: "900",
+    color: "#334155",
+    marginTop: 12,
+    marginBottom: 8,
+  },
+  filterWrapRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+  },
+  modalChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 10,
+    backgroundColor: "#F1F5F9",
+    borderWidth: 1,
+    borderColor: "#E2E8F0",
+  },
+  modalChipActive: {
+    backgroundColor: "#1D4ED8",
+    borderColor: "#1D4ED8",
+  },
+  modalChipText: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: "#0F172A",
+  },
+  modalChipTextActive: {
+    color: "#FFFFFF",
+  },
+  modalFooterActions: {
+    flexDirection: "row",
+    gap: 10,
+    marginTop: 16,
+  },
+  modalResetBtn: {
+    flex: 1,
+    paddingVertical: 12,
+    borderRadius: 10,
+    backgroundColor: "#F1F5F9",
+    alignItems: "center",
+  },
+  modalResetText: {
+    color: "#0F172A",
+    fontWeight: "800",
+    fontSize: 13,
+  },
+  modalApplyBtn: {
+    flex: 2,
+    paddingVertical: 12,
+    borderRadius: 10,
+    backgroundColor: "#1D4ED8",
+    alignItems: "center",
+  },
+  modalApplyText: {
+    color: "#FFFFFF",
+    fontWeight: "800",
+    fontSize: 13,
+  },
   modalSearch: {
     backgroundColor: "#F8FAFC",
     borderWidth: 1.5,

@@ -1,8 +1,13 @@
 import React, { useEffect, useState } from "react";
-import { View, ActivityIndicator, StyleSheet } from "react-native";
+import { View, ActivityIndicator, StyleSheet, Platform } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import * as Sentry from "@sentry/react-native";
-import { onAuthStateChanged, signOut } from "firebase/auth";
+import {
+  onAuthStateChanged,
+  signOut,
+  GoogleAuthProvider,
+  signInWithPopup,
+} from "firebase/auth";
 import {
   collection,
   addDoc,
@@ -399,18 +404,28 @@ function App() {
   const [supportTab, setSupportTab] = useState("help");
   const [supportBackScreen, setSupportBackScreen] = useState("home");
 
-  // Listen to Firebase Auth state
+  // Listen to Firebase Auth state & hydrate profile from Firestore
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
+    const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
       if (firebaseUser) {
-        setUser({
+        let baseProfile = {
           uid: firebaseUser.uid,
           name:
             firebaseUser.displayName ||
             (firebaseUser.email ? firebaseUser.email.split("@")[0] : "Explorer"),
           email: firebaseUser.email || "",
           phone: firebaseUser.phoneNumber || "",
-        });
+          role: "Tenant",
+        };
+
+        try {
+          const snap = await getDoc(doc(db, "users", firebaseUser.uid));
+          if (snap.exists()) {
+            baseProfile = { ...baseProfile, ...snap.data() };
+          }
+        } catch (_) {}
+
+        setUser(baseProfile);
         setScreen((prev) =>
           prev === "landing" || prev === "login" || prev === "register"
             ? "home"
@@ -429,6 +444,60 @@ function App() {
 
     return () => unsubscribe();
   }, []);
+
+  // Google Sign-In handler (Web popup; native requires dev/EAS build)
+  const handleGoogleSignIn = async (extraProfile = {}) => {
+    if (Platform.OS !== "web") {
+      throw new Error(
+        "Native Google Sign-In requires a dev/EAS build with @react-native-google-signin/google-signin. Use Email or OTP on mobile for now."
+      );
+    }
+
+    const provider = new GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: "select_account" });
+    const cred = await signInWithPopup(auth, provider);
+    const firebaseUser = cred.user;
+
+    const userRef = doc(db, "users", firebaseUser.uid);
+    const existingSnap = await getDoc(userRef);
+    const existingData = existingSnap.exists() ? existingSnap.data() : {};
+
+    const profileData = {
+      uid: firebaseUser.uid,
+      name:
+        extraProfile.name?.trim() ||
+        existingData.name ||
+        firebaseUser.displayName ||
+        firebaseUser.email?.split("@")[0] ||
+        "ToLetHub User",
+      email: (firebaseUser.email || existingData.email || "").toLowerCase(),
+      phone: extraProfile.phone || existingData.phone || "",
+      role: extraProfile.role || existingData.role || "Tenant",
+      verifiedVia: "google",
+    };
+
+    await setDoc(
+      userRef,
+      {
+        ...existingData,
+        ...profileData,
+        updatedAt: serverTimestamp(),
+        ...(existingSnap.exists() ? {} : { createdAt: serverTimestamp() }),
+      },
+      { merge: true }
+    );
+
+    return profileData;
+  };
+
+  // Phone OTP hooks (ready for Cloud Function / SMS gateway integration)
+  const handleRequestPhoneOtp = async (_fullPhone) => {
+    // Wire your SMS/OTP backend endpoint here when ready.
+  };
+
+  const handleVerifyPhoneOtp = async (_fullPhone, _otpCode) => {
+    return null;
+  };
 
   // Listen to Firestore properties in real time
   useEffect(() => {
@@ -867,6 +936,9 @@ function App() {
         <LoginScreen
           onBack={() => setScreen("landing")}
           onGoToRegister={() => setScreen("register")}
+          onGoogleSignIn={handleGoogleSignIn}
+          onRequestPhoneOtp={handleRequestPhoneOtp}
+          onVerifyPhoneOtp={handleVerifyPhoneOtp}
           onLoginSuccess={(loggedInUser) => {
             setUser(loggedInUser);
             setScreen("home");
@@ -878,6 +950,7 @@ function App() {
         <RegisterScreen
           onBack={() => setScreen("landing")}
           onGoToLogin={() => setScreen("login")}
+          onGoogleSignIn={handleGoogleSignIn}
           onRegisterSuccess={(newUser) => {
             setUser(newUser);
             setScreen("home");

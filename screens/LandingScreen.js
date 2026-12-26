@@ -22,6 +22,33 @@ const categories = [
   { icon: "🏢", name: "PG" },
 ];
 
+const whyToLetHubItems = [
+  {
+    badge: "₹0",
+    title: "True Zero Brokerage",
+    desc: "Talk directly with owners and keep your move-in budget for rent and deposit—never commission.",
+    accent: "#10B981",
+  },
+  {
+    badge: "🏨",
+    title: "Rentals & Stays Together",
+    desc: "Switch from flats, PGs, and family homes to verified short-stay hotels in one place.",
+    accent: "#2563EB",
+  },
+  {
+    badge: "🇮🇳",
+    title: "Built for Indian Cities",
+    desc: "Discover homes across Hyderabad, Bengaluru, Mumbai, Delhi NCR, Shillong, Guwahati, and Goa.",
+    accent: "#F97316",
+  },
+  {
+    badge: "🛡️",
+    title: "Trust & Safety First",
+    desc: "Clear owner labels, direct call and WhatsApp actions, enquiry tracking, and automatic report flagging.",
+    accent: "#0EA5E9",
+  },
+];
+
 const properties = [
   {
     id: "1",
@@ -71,6 +98,7 @@ export default function LandingScreen({ onNavigate, onOpenSupport }) {
   };
 
   const statWidth = isMobile ? "48.5%" : "23.5%";
+  const whyCardWidth = isDesktop ? "23.5%" : isTablet ? "48.5%" : "100%";
   const categoryWidth = isDesktop ? "15.5%" : isTablet ? "31.8%" : "48.5%";
   const propertyCardWidth = isDesktop ? "31.8%" : isTablet ? "48.5%" : "100%";
 
@@ -171,6 +199,7 @@ export default function LandingScreen({ onNavigate, onOpenSupport }) {
             <View style={styles.desktopNav}>
               {[
                 { label: "Home", key: "home" },
+                { label: "Why ToLetHub", key: "why" },
                 { label: "Properties", key: "properties" },
                 { label: "About Us", key: "about" },
                 { label: "Contact", key: "contact" },
@@ -254,6 +283,7 @@ export default function LandingScreen({ onNavigate, onOpenSupport }) {
         <View style={styles.mobileDrawer}>
           {[
             { label: "Home", key: "home" },
+            { label: "Why ToLetHub", key: "why" },
             { label: "Properties", key: "properties" },
             { label: "About Us", key: "about" },
             { label: "Contact", key: "contact" },
@@ -474,6 +504,55 @@ export default function LandingScreen({ onNavigate, onOpenSupport }) {
               <Text style={styles.statLabel}>{stat.label}</Text>
             </Pressable>
           ))}
+        </View>
+
+        {/* WHY TOLET HUB */}
+        <View
+          style={[
+            contentContainer,
+            styles.whySection,
+            { paddingHorizontal: isMobile ? 16 : 24 },
+          ]}
+          onLayout={(e) => {
+            const y = e.nativeEvent.layout.y;
+            setSectionOffsets((prev) => ({ ...prev, why: y }));
+          }}
+        >
+          <View style={styles.whyBanner}>
+            <Text style={styles.smallTitle}>WHY TOLETHUB</Text>
+            <Text style={styles.sectionTitle}>
+              Why ToLetHub is the smartest way to rent
+            </Text>
+            <Text style={styles.sectionDesc}>
+              Skip middlemen markups and scattered listings—connect straight with
+              owners, compare stays, and move in with confidence.
+            </Text>
+
+            <View style={styles.whyGrid}>
+              {whyToLetHubItems.map((item) => (
+                <View
+                  key={item.title}
+                  style={[styles.whyCard, { width: whyCardWidth }]}
+                >
+                  <View
+                    style={[
+                      styles.whyBadge,
+                      {
+                        backgroundColor: `${item.accent}18`,
+                        borderColor: `${item.accent}40`,
+                      },
+                    ]}
+                  >
+                    <Text style={[styles.whyBadgeText, { color: item.accent }]}>
+                      {item.badge}
+                    </Text>
+                  </View>
+                  <Text style={styles.whyTitle}>{item.title}</Text>
+                  <Text style={styles.whyDesc}>{item.desc}</Text>
+                </View>
+              ))}
+            </View>
+          </View>
         </View>
 
         {/* CATEGORIES */}
@@ -1331,6 +1410,49 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   statLabel: { fontSize: 11.5, color: "#64748B", fontWeight: "600" },
+
+  // WHY TOLET HUB
+  whySection: { marginTop: 12 },
+  whyBanner: {
+    backgroundColor: "#FFFFFF",
+    borderRadius: 20,
+    padding: 20,
+    borderWidth: 1,
+    borderColor: "#E2E8F0",
+  },
+  whyGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "space-between",
+    marginTop: 14,
+    gap: 12,
+  },
+  whyCard: {
+    backgroundColor: "#F8FAFC",
+    borderRadius: 15,
+    padding: 15,
+    borderWidth: 1,
+    borderColor: "#E2E8F0",
+  },
+  whyBadge: {
+    minWidth: 42,
+    height: 36,
+    paddingHorizontal: 10,
+    borderRadius: 10,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    alignSelf: "flex-start",
+    marginBottom: 10,
+  },
+  whyBadgeText: { fontSize: 14, fontWeight: "900" },
+  whyTitle: { fontSize: 14.5, fontWeight: "900", color: "#0F172A" },
+  whyDesc: {
+    fontSize: 12,
+    color: "#475569",
+    lineHeight: 18,
+    marginTop: 4,
+  },
 
   // SECTIONS & CATEGORIES
   section: { marginTop: 22 },

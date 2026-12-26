@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import {
   View,
   Text,
@@ -16,6 +16,9 @@ import {
   useWindowDimensions,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+
+const FALLBACK_IMAGE =
+  "https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?w=800";
 
 const REPORT_REASONS = [
   "Already Rented Out",
@@ -36,19 +39,25 @@ export default function PropertyDetailsScreen({
 }) {
   const { width } = useWindowDimensions();
   const isSmallMobile = width < 420;
+  const isMobile = width < 768;
   const isTablet = width >= 768 && width < 1024;
   const isDesktop = width >= 1024;
 
   const contentContainer = {
     width: "100%",
-    maxWidth: 1100,
+    maxWidth: 1120,
     alignSelf: "center",
   };
 
+  const scrollRef = useRef(null);
+  const galleryRef = useRef(null);
+  const trackedViewIdRef = useRef(null);
+
+  const [activePhotoIndex, setActivePhotoIndex] = useState(0);
+  const [zoomModalVisible, setZoomModalVisible] = useState(false);
+
   const [tenantPhone, setTenantPhone] = useState(user?.phone || "");
-  const [enquiryMessage, setEnquiryMessage] = useState(
-    `Hi, I am interested in "${property?.title}" in ${property?.location}. Is it still available?`
-  );
+  const [enquiryMessage, setEnquiryMessage] = useState("");
   const [sending, setSending] = useState(false);
   const [enquirySent, setEnquirySent] = useState(false);
   const [infoModal, setInfoModal] = useState(null); // { title, msg }
@@ -60,14 +69,51 @@ export default function PropertyDetailsScreen({
   const [reporting, setReporting] = useState(false);
   const [alreadyReported, setAlreadyReported] = useState(false);
 
-  // Track view count once when listing is opened
+  const galleryImages = useMemo(() => {
+    if (!property) return [FALLBACK_IMAGE];
+    const rawList = Array.isArray(property.images)
+      ? property.images.filter((u) => typeof u === "string" && u.trim().length > 0)
+      : [];
+    if (rawList.length > 0) return rawList;
+    if (property.image && property.image.trim().length > 0) {
+      return [property.image];
+    }
+    return [FALLBACK_IMAGE];
+  }, [property]);
+
   useEffect(() => {
-    if (property?.id && !String(property.id).startsWith("starter-")) {
+    if (!property) return;
+    setActivePhotoIndex(0);
+    setEnquirySent(false);
+    setAlreadyReported(false);
+    setEnquiryMessage(
+      `Hi, I am interested in "${property.title || "this property"}" in ${
+        property.location || property.city || "your area"
+      }. Is it still available?`
+    );
+
+    if (
+      property.id &&
+      !String(property.id).startsWith("starter-") &&
+      trackedViewIdRef.current !== property.id
+    ) {
+      trackedViewIdRef.current = property.id;
       onIncrementMetric?.(property.id, "viewsCount");
     }
-  }, [property?.id]);
+  }, [property?.id, property?.title, property?.location, property?.city, onIncrementMetric]);
 
   if (!property) return null;
+
+  const isDirectOwner = (property.listedBy || "Owner") === "Owner";
+  const displayTitle = property.title || "Rental Property";
+  const displayLocation = property.location || property.city || "India";
+  const numericPrice = Number(property.price);
+  const displayPrice =
+    property.priceLabel && property.priceLabel.trim().length > 0
+      ? property.priceLabel
+      : Number.isFinite(numericPrice) && numericPrice > 0
+      ? `₹${numericPrice.toLocaleString("en-IN")}`
+      : "On Request";
 
   const rawPhone = (property.ownerPhone || "+91 98480 12345").replace(
     /[^0-9]/g,
@@ -75,14 +121,34 @@ export default function PropertyDetailsScreen({
   );
   const whatsappNumber = rawPhone.length === 10 ? `91${rawPhone}` : rawPhone;
 
-  const amenities = property.amenities || [
-    "24/7 Water Supply",
-    "Power Backup",
-    "Bike & Car Parking",
-    "CCTV Security",
-    "Near Metro / Bus Stop",
-    "Wi-Fi Ready",
-  ];
+  const amenities =
+    Array.isArray(property.amenities) && property.amenities.length > 0
+      ? property.amenities
+      : [
+          "24/7 Water Supply",
+          "Power Backup",
+          "Bike & Car Parking",
+          "CCTV Security",
+          "Near Metro / Bus Stop",
+          "Wi-Fi Ready",
+        ];
+
+  const handleGalleryScroll = (event) => {
+    const offsetX = event.nativeEvent.contentOffset.x;
+    const pageWidth = isDesktop ? 640 : isTablet ? width - 40 : width;
+    if (pageWidth > 0) {
+      const idx = Math.round(offsetX / pageWidth);
+      setActivePhotoIndex(
+        Math.max(0, Math.min(idx, galleryImages.length - 1))
+      );
+    }
+  };
+
+  const selectThumbnail = (idx) => {
+    setActivePhotoIndex(idx);
+    const pageWidth = isDesktop ? 640 : isTablet ? width - 40 : width;
+    galleryRef.current?.scrollTo({ x: idx * pageWidth, animated: true });
+  };
 
   const handleCallOwner = async () => {
     if (property?.id && !String(property.id).startsWith("starter-")) {
@@ -96,13 +162,13 @@ export default function PropertyDetailsScreen({
       } else {
         setInfoModal({
           title: "Owner Contact",
-          msg: `Phone: ${property.ownerPhone || "+91 98480 12345"}`,
+          msg: `Phone: ${property.ownerPhone || `+${whatsappNumber}`}`,
         });
       }
     } catch (_) {
       setInfoModal({
         title: "Owner Contact",
-        msg: `Phone: ${property.ownerPhone || "+91 98480 12345"}`,
+        msg: `Phone: ${property.ownerPhone || `+${whatsappNumber}`}`,
       });
     }
   };
@@ -112,7 +178,7 @@ export default function PropertyDetailsScreen({
       onIncrementMetric?.(property.id, "callsCount");
     }
     const text = encodeURIComponent(
-      `Hi ${property.ownerName || "Owner"}, I saw your listing "${property.title}" (${property.priceLabel}/month) in ${property.location} on ToLetHub. Is it available?`
+      `Hi ${property.ownerName || "Owner"}, I saw your listing "${displayTitle}" (${displayPrice}/month) in ${displayLocation} on ToLetHub. Is it available?`
     );
     const waUrl = `https://wa.me/${whatsappNumber}?text=${text}`;
     try {
@@ -126,16 +192,14 @@ export default function PropertyDetailsScreen({
   };
 
   const handleOpenMaps = async () => {
-    const query = encodeURIComponent(
-      property.location || property.city || "India"
-    );
+    const query = encodeURIComponent(displayLocation);
     const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${query}`;
     try {
       await Linking.openURL(mapsUrl);
     } catch (_) {
       setInfoModal({
         title: "Maps Unavailable",
-        msg: `Location: ${property.location || property.city}`,
+        msg: `Location: ${displayLocation}`,
       });
     }
   };
@@ -143,8 +207,12 @@ export default function PropertyDetailsScreen({
   const handleShareListing = async () => {
     try {
       await Share.share({
-        title: property.title,
-        message: `🏠 ${property.title}\n📍 ${property.location}\n💰 ${property.priceLabel}/month (${property.deposit || "2 Months"} deposit)\n📞 Contact: ${property.ownerPhone || "Check on ToLetHub"}\n\nFound on ToLetHub (Zero Brokerage)`,
+        title: displayTitle,
+        message: `🏠 ${displayTitle}\n📍 ${displayLocation}\n💰 ${displayPrice}/month (${
+          property.deposit || "2 Months"
+        } deposit)\n📞 Contact: ${
+          property.ownerPhone || "Check on ToLetHub"
+        }\n\nFound on ToLetHub (Zero Brokerage)`,
       });
     } catch (_) {
       setInfoModal({
@@ -172,7 +240,7 @@ export default function PropertyDetailsScreen({
       if (onReportListing) {
         await onReportListing({
           propertyId: property.id,
-          propertyTitle: property.title,
+          propertyTitle: displayTitle,
           ownerId: property.ownerId || "starter",
           reporterId: user?.uid || "guest",
           reporterName: user?.name || "Anonymous",
@@ -209,8 +277,8 @@ export default function PropertyDetailsScreen({
     setSending(true);
     const enquiryPayload = {
       propertyId: property.id,
-      propertyTitle: property.title,
-      propertyLocation: property.location || property.city,
+      propertyTitle: displayTitle,
+      propertyLocation: displayLocation,
       ownerId: property.ownerId || "starter",
       ownerName: property.ownerName || "Property Owner",
       tenantId: user?.uid || "guest",
@@ -241,10 +309,15 @@ export default function PropertyDetailsScreen({
     }
   };
 
-  const isDirectOwner = (property.listedBy || "Owner") === "Owner";
+  const scrollToEnquiry = () => {
+    scrollRef.current?.scrollToEnd({ animated: true });
+  };
+
+  const carouselWidth = isDesktop ? 640 : isTablet ? width - 40 : width;
+  const carouselHeight = isDesktop ? 350 : isTablet ? 300 : 250;
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={["top"]}>
       <StatusBar backgroundColor="#0F172A" barStyle="light-content" />
 
       {/* TOP BAR */}
@@ -261,11 +334,11 @@ export default function PropertyDetailsScreen({
               style={styles.iconCircleBtn}
               onPress={handleShareListing}
             >
-              <Text style={{ fontSize: 15 }}>↗</Text>
+              <Text style={{ fontSize: 15, color: "#FFFFFF" }}>↗</Text>
             </TouchableOpacity>
             <TouchableOpacity
               style={styles.saveIconBtn}
-              onPress={() => onToggleSave(property.id)}
+              onPress={() => onToggleSave?.(property.id)}
             >
               <Text style={{ fontSize: 17 }}>{isSaved ? "❤️" : "🤍"}</Text>
             </TouchableOpacity>
@@ -273,7 +346,7 @@ export default function PropertyDetailsScreen({
         </View>
       </View>
 
-      <ScrollView showsVerticalScrollIndicator={false}>
+      <ScrollView ref={scrollRef} showsVerticalScrollIndicator={false}>
         <View
           style={[
             contentContainer,
@@ -284,24 +357,51 @@ export default function PropertyDetailsScreen({
         >
           {/* LEFT COLUMN */}
           <View style={[isDesktop && styles.leftColumn]}>
-            {/* MAIN PROPERTY IMAGE */}
+            {/* SWIPEABLE PHOTO CAROUSEL */}
             <View
               style={[
                 styles.imageContainer,
                 (isTablet || isDesktop) && styles.imageRounded,
               ]}
             >
-              <Image
-                source={{ uri: property.image }}
-                style={[
-                  styles.coverImage,
-                  isTablet && { height: 300 },
-                  isDesktop && { height: 340 },
-                ]}
-              />
+              <ScrollView
+                ref={galleryRef}
+                horizontal
+                pagingEnabled
+                showsHorizontalScrollIndicator={false}
+                onMomentumScrollEnd={handleGalleryScroll}
+              >
+                {galleryImages.map((uri, idx) => (
+                  <Pressable
+                    key={`${uri}-${idx}`}
+                    onPress={() => {
+                      setActivePhotoIndex(idx);
+                      setZoomModalVisible(true);
+                    }}
+                  >
+                    <Image
+                      source={{ uri }}
+                      style={[
+                        styles.coverImage,
+                        { width: carouselWidth, height: carouselHeight },
+                      ]}
+                    />
+                  </Pressable>
+                ))}
+              </ScrollView>
+
               <View style={styles.typePill}>
-                <Text style={styles.typePillText}>{property.type}</Text>
+                <Text style={styles.typePillText}>
+                  {property.type || "Rental"}
+                </Text>
               </View>
+
+              <View style={styles.photoCounterPill}>
+                <Text style={styles.photoCounterText}>
+                  {activePhotoIndex + 1} / {galleryImages.length} · Tap to zoom
+                </Text>
+              </View>
+
               <View
                 style={[
                   styles.verifiedPill,
@@ -316,6 +416,31 @@ export default function PropertyDetailsScreen({
               </View>
             </View>
 
+            {galleryImages.length > 1 && (
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                style={styles.thumbStrip}
+                contentContainerStyle={{
+                  paddingHorizontal: isTablet || isDesktop ? 0 : 14,
+                  gap: 8,
+                }}
+              >
+                {galleryImages.map((uri, idx) => {
+                  const active = idx === activePhotoIndex;
+                  return (
+                    <Pressable
+                      key={`thumb-${idx}`}
+                      onPress={() => selectThumbnail(idx)}
+                      style={[styles.thumbWrap, active && styles.thumbWrapActive]}
+                    >
+                      <Image source={{ uri }} style={styles.thumbImage} />
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
+            )}
+
             {/* TITLE & RENT CARD */}
             <View
               style={[
@@ -323,8 +448,8 @@ export default function PropertyDetailsScreen({
                 (isTablet || isDesktop) && styles.mainCardRounded,
               ]}
             >
-              <Text style={styles.title}>{property.title}</Text>
-              <Text style={styles.location}>📍 {property.location}</Text>
+              <Text style={styles.title}>{displayTitle}</Text>
+              <Text style={styles.location}>📍 {displayLocation}</Text>
 
               {/* QUICK ACTION CHIPS: MAPS, SHARE, VIDEO */}
               <View style={styles.quickChipsRow}>
@@ -367,8 +492,10 @@ export default function PropertyDetailsScreen({
                 <View>
                   <Text style={styles.priceLabel}>MONTHLY RENT</Text>
                   <Text style={styles.priceValue}>
-                    {property.priceLabel}
-                    <Text style={styles.perMonth}> / month</Text>
+                    {displayPrice}
+                    {displayPrice !== "On Request" && (
+                      <Text style={styles.perMonth}> / month</Text>
+                    )}
                   </Text>
                   {property.maintenance ? (
                     <Text style={styles.maintenanceNote}>
@@ -389,19 +516,25 @@ export default function PropertyDetailsScreen({
               <View style={styles.specsGrid}>
                 <View style={styles.specItem}>
                   <Text style={styles.specIcon}>🛏️</Text>
-                  <Text style={styles.specTitle}>{property.bedrooms}</Text>
+                  <Text style={styles.specTitle}>
+                    {property.bedrooms || "1 Bed"}
+                  </Text>
                   <Text style={styles.specSub}>Bedrooms</Text>
                 </View>
 
                 <View style={styles.specItem}>
                   <Text style={styles.specIcon}>🚿</Text>
-                  <Text style={styles.specTitle}>{property.bathrooms}</Text>
+                  <Text style={styles.specTitle}>
+                    {property.bathrooms || "1 Bath"}
+                  </Text>
                   <Text style={styles.specSub}>Bathrooms</Text>
                 </View>
 
                 <View style={styles.specItem}>
                   <Text style={styles.specIcon}>📐</Text>
-                  <Text style={styles.specTitle}>{property.area}</Text>
+                  <Text style={styles.specTitle}>
+                    {property.area || "Standard"}
+                  </Text>
                   <Text style={styles.specSub}>Area / Info</Text>
                 </View>
               </View>
@@ -436,7 +569,9 @@ export default function PropertyDetailsScreen({
               <Text style={styles.sectionHeading}>About This Property</Text>
               <Text style={styles.descriptionText}>
                 {property.description ||
-                  `Well-maintained ${property.title} located in a prime residential area of ${property.location}. Close to workplaces, supermarkets, public transport, and daily essentials. Ideal for ${property.type.toLowerCase()} tenants looking for a peaceful stay.`}
+                  `Well-maintained ${displayTitle} located in a prime residential area of ${displayLocation}. Close to workplaces, supermarkets, public transport, and daily essentials. Ideal for ${(
+                    property.type || "rental"
+                  ).toLowerCase()} tenants looking for a peaceful stay.`}
               </Text>
             </View>
 
@@ -450,7 +585,7 @@ export default function PropertyDetailsScreen({
               <Text style={styles.sectionHeading}>Amenities & Facilities</Text>
               <View style={styles.amenitiesWrap}>
                 {amenities.map((item, index) => (
-                  <View key={index} style={styles.amenityChip}>
+                  <View key={`${item}-${index}`} style={styles.amenityChip}>
                     <Text style={styles.amenityText}>✓ {item}</Text>
                   </View>
                 ))}
@@ -587,8 +722,61 @@ export default function PropertyDetailsScreen({
           </View>
         </View>
 
-        <View style={{ height: 30 }} />
+        <View style={{ height: isMobile ? 96 : 36 }} />
       </ScrollView>
+
+      {/* STICKY BOTTOM BAR ON MOBILE */}
+      {isMobile && (
+        <View style={styles.stickyBottomBar}>
+          <TouchableOpacity
+            style={styles.stickyCallBtn}
+            onPress={handleCallOwner}
+          >
+            <Text style={styles.stickyBtnText}>📞 Call</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.stickyWaBtn}
+            onPress={handleWhatsAppOwner}
+          >
+            <Text style={styles.stickyBtnText}>💬 WhatsApp</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.stickyEnquireBtn}
+            onPress={scrollToEnquiry}
+          >
+            <Text style={styles.stickyBtnText}>
+              {enquirySent ? "✓ Sent" : "Enquire"}
+            </Text>
+          </TouchableOpacity>
+        </View>
+      )}
+
+      {/* PHOTO ZOOM MODAL */}
+      <Modal
+        visible={zoomModalVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setZoomModalVisible(false)}
+      >
+        <View style={styles.zoomBackdrop}>
+          <View style={styles.zoomTopRow}>
+            <Text style={styles.zoomCounter}>
+              {activePhotoIndex + 1} / {galleryImages.length}
+            </Text>
+            <Pressable
+              onPress={() => setZoomModalVisible(false)}
+              style={styles.zoomCloseBtn}
+            >
+              <Text style={styles.zoomCloseText}>✕ Close</Text>
+            </Pressable>
+          </View>
+          <Image
+            source={{ uri: galleryImages[activePhotoIndex] || FALLBACK_IMAGE }}
+            style={{ width, height: width * 0.85 }}
+            resizeMode="contain"
+          />
+        </View>
+      </Modal>
 
       {/* REPORT LISTING MODAL */}
       <Modal
@@ -604,7 +792,7 @@ export default function PropertyDetailsScreen({
           <Pressable style={styles.modalCard} onPress={() => {}}>
             <Text style={styles.modalTitle}>Report Listing</Text>
             <Text style={styles.modalSub}>
-              Select a reason for reporting "{property.title}".
+              Select a reason for reporting "{displayTitle}".
             </Text>
 
             <View style={styles.reasonWrap}>
@@ -737,9 +925,9 @@ const styles = StyleSheet.create({
   },
   leftColumn: { flex: 1.45 },
   rightColumn: { flex: 0.9 },
-  imageContainer: { position: "relative" },
+  imageContainer: { position: "relative", backgroundColor: "#CBD5E1" },
   imageRounded: { borderRadius: 18, overflow: "hidden" },
-  coverImage: { width: "100%", height: 240, backgroundColor: "#CBD5E1" },
+  coverImage: { backgroundColor: "#CBD5E1" },
   typePill: {
     position: "absolute",
     top: 14,
@@ -750,6 +938,16 @@ const styles = StyleSheet.create({
     borderRadius: 8,
   },
   typePillText: { color: "#FFFFFF", fontSize: 11, fontWeight: "800" },
+  photoCounterPill: {
+    position: "absolute",
+    top: 14,
+    right: 14,
+    backgroundColor: "rgba(15, 23, 42, 0.78)",
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 8,
+  },
+  photoCounterText: { color: "#FFFFFF", fontSize: 10.5, fontWeight: "700" },
   verifiedPill: {
     position: "absolute",
     bottom: 14,
@@ -760,9 +958,21 @@ const styles = StyleSheet.create({
     borderRadius: 8,
   },
   verifiedPillText: { color: "#FFFFFF", fontSize: 11, fontWeight: "800" },
+  thumbStrip: { marginTop: 10 },
+  thumbWrap: {
+    width: 66,
+    height: 48,
+    borderRadius: 8,
+    overflow: "hidden",
+    borderWidth: 2,
+    borderColor: "transparent",
+  },
+  thumbWrapActive: { borderColor: "#2563EB" },
+  thumbImage: { width: "100%", height: "100%" },
   mainCard: {
     backgroundColor: "#FFFFFF",
     padding: 18,
+    marginTop: 10,
     borderBottomWidth: 1,
     borderBottomColor: "#E2E8F0",
   },
@@ -981,6 +1191,69 @@ const styles = StyleSheet.create({
     fontSize: 12.5,
     fontWeight: "800",
   },
+
+  // STICKY MOBILE BOTTOM BAR
+  stickyBottomBar: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: "#FFFFFF",
+    borderTopWidth: 1,
+    borderTopColor: "#E2E8F0",
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    flexDirection: "row",
+    gap: 8,
+  },
+  stickyCallBtn: {
+    flex: 1,
+    backgroundColor: "#0F172A",
+    paddingVertical: 12,
+    borderRadius: 10,
+    alignItems: "center",
+  },
+  stickyWaBtn: {
+    flex: 1,
+    backgroundColor: "#10B981",
+    paddingVertical: 12,
+    borderRadius: 10,
+    alignItems: "center",
+  },
+  stickyEnquireBtn: {
+    flex: 1.2,
+    backgroundColor: "#1D4ED8",
+    paddingVertical: 12,
+    borderRadius: 10,
+    alignItems: "center",
+  },
+  stickyBtnText: { color: "#FFFFFF", fontWeight: "800", fontSize: 12.5 },
+
+  // ZOOM MODAL
+  zoomBackdrop: {
+    flex: 1,
+    backgroundColor: "rgba(2, 6, 23, 0.96)",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  zoomTopRow: {
+    position: "absolute",
+    top: 46,
+    left: 18,
+    right: 18,
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    zIndex: 10,
+  },
+  zoomCounter: { color: "#E2E8F0", fontSize: 14, fontWeight: "800" },
+  zoomCloseBtn: {
+    backgroundColor: "rgba(255,255,255,0.16)",
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 10,
+  },
+  zoomCloseText: { color: "#FFFFFF", fontWeight: "800", fontSize: 12.5 },
 
   // MODAL
   modalBackdrop: {

@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect, useRef } from "react";
 import {
   View,
   Text,
@@ -9,11 +9,51 @@ import {
   Image,
   Modal,
   Linking,
+  Share,
   StatusBar,
   ActivityIndicator,
   useWindowDimensions,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+
+const FALLBACK_HOTEL_IMAGE =
+  "https://images.unsplash.com/photo-1566073771259-6a8506099945?w=800";
+
+function parseLocalDate(yyyyMmDd) {
+  if (typeof yyyyMmDd !== "string") return null;
+  const parts = yyyyMmDd.trim().split("-");
+  if (parts.length !== 3) return null;
+  const year = Number(parts[0]);
+  const month = Number(parts[1]);
+  const day = Number(parts[2]);
+  if (
+    !Number.isInteger(year) ||
+    !Number.isInteger(month) ||
+    !Number.isInteger(day) ||
+    month < 1 ||
+    month > 12 ||
+    day < 1 ||
+    day > 31
+  ) {
+    return null;
+  }
+  const d = new Date(year, month - 1, day);
+  if (
+    d.getFullYear() !== year ||
+    d.getMonth() !== month - 1 ||
+    d.getDate() !== day
+  ) {
+    return null;
+  }
+  return d;
+}
+
+function formatLocalDate(dateObj) {
+  const y = dateObj.getFullYear();
+  const m = String(dateObj.getMonth() + 1).padStart(2, "0");
+  const d = String(dateObj.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
 
 export default function HotelDetailsScreen({
   hotel,
@@ -22,24 +62,37 @@ export default function HotelDetailsScreen({
   onBookHotel,
 }) {
   const { width } = useWindowDimensions();
+  const isMobile = width < 920;
   const isDesktop = width >= 920;
 
-  const defaultCheckIn = useMemo(() => {
-    const d = new Date();
-    return d.toISOString().split("T")[0];
-  }, []);
+  const scrollRef = useRef(null);
 
+  const defaultCheckIn = useMemo(() => formatLocalDate(new Date()), []);
   const defaultCheckOut = useMemo(() => {
     const d = new Date();
     d.setDate(d.getDate() + 1);
-    return d.toISOString().split("T")[0];
+    return formatLocalDate(d);
   }, []);
 
-  const roomOptions =
-    Array.isArray(hotel?.roomTypes) && hotel.roomTypes.length > 0
-      ? hotel.roomTypes
-      : ["Standard AC", "Deluxe Room"];
+  const roomOptions = useMemo(
+    () =>
+      Array.isArray(hotel?.roomTypes) && hotel.roomTypes.length > 0
+        ? hotel.roomTypes
+        : ["Standard AC", "Deluxe Room"],
+    [hotel?.roomTypes]
+  );
 
+  const galleryImages = useMemo(() => {
+    if (!hotel) return [FALLBACK_HOTEL_IMAGE];
+    const imgs = Array.isArray(hotel.images)
+      ? hotel.images.filter((u) => typeof u === "string" && u.trim().length > 0)
+      : [];
+    if (imgs.length > 0) return imgs;
+    if (hotel.image && hotel.image.trim().length > 0) return [hotel.image];
+    return [FALLBACK_HOTEL_IMAGE];
+  }, [hotel]);
+
+  const [activePhotoIndex, setActivePhotoIndex] = useState(0);
   const [selectedRoom, setSelectedRoom] = useState(roomOptions[0]);
   const [checkInDate, setCheckInDate] = useState(defaultCheckIn);
   const [checkOutDate, setCheckOutDate] = useState(defaultCheckOut);
@@ -49,11 +102,46 @@ export default function HotelDetailsScreen({
   const [guestPhone, setGuestPhone] = useState(user?.phone || "");
   const [specialRequest, setSpecialRequest] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [bookingSent, setBookingSent] = useState(false);
   const [infoModal, setInfoModal] = useState(null);
+
+  useEffect(() => {
+    setActivePhotoIndex(0);
+    setSelectedRoom(roomOptions[0]);
+    setBookingSent(false);
+  }, [hotel?.id, roomOptions]);
+
+  useEffect(() => {
+    if (user?.name && !guestName) setGuestName(user.name);
+    if (user?.phone && !guestPhone) setGuestPhone(user.phone);
+  }, [user?.name, user?.phone]);
+
+  const dateValidation = useMemo(() => {
+    const start = parseLocalDate(checkInDate);
+    const end = parseLocalDate(checkOutDate);
+    if (!start || !end) {
+      return {
+        valid: false,
+        nights: 1,
+        warning: "Use YYYY-MM-DD format for check-in and check-out dates.",
+      };
+    }
+    const diffDays = Math.round(
+      (end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24)
+    );
+    if (diffDays <= 0) {
+      return {
+        valid: false,
+        nights: 1,
+        warning: "Check-out date must be after check-in date.",
+      };
+    }
+    return { valid: true, nights: diffDays, warning: "" };
+  }, [checkInDate, checkOutDate]);
 
   if (!hotel) {
     return (
-      <SafeAreaView style={styles.container}>
+      <SafeAreaView style={styles.container} edges={["top"]}>
         <View style={styles.emptyWrap}>
           <Text style={styles.emptyText}>Hotel not found.</Text>
           <Pressable onPress={onBack} style={styles.backBtnDark}>
@@ -65,18 +153,38 @@ export default function HotelDetailsScreen({
   }
 
   const pricePerNight = Number(hotel.pricePerNight) || 1500;
-
-  // Calculate nights safely from YYYY-MM-DD inputs
-  const nights = useMemo(() => {
-    const start = new Date(checkInDate);
-    const end = new Date(checkOutDate);
-    if (isNaN(start.getTime()) || isNaN(end.getTime())) return 1;
-    const diffMs = end.getTime() - start.getTime();
-    const diffDays = Math.round(diffMs / (1000 * 60 * 60 * 24));
-    return diffDays > 0 ? diffDays : 1;
-  }, [checkInDate, checkOutDate]);
-
+  const nights = dateValidation.nights;
   const estimatedTotal = pricePerNight * nights * roomsCount;
+  const displayLocation = hotel.location || `${hotel.city || "India"}${hotel.state ? `, ${hotel.state}` : ""}`;
+
+  const handleOpenMaps = async () => {
+    const query = encodeURIComponent(`${hotel.name || ""} ${displayLocation}`);
+    const url = `https://www.google.com/maps/search/?api=1&query=${query}`;
+    try {
+      await Linking.openURL(url);
+    } catch (_) {
+      setInfoModal({
+        title: "Maps Unavailable",
+        msg: `Location: ${displayLocation}`,
+      });
+    }
+  };
+
+  const handleShareStay = async () => {
+    try {
+      await Share.share({
+        title: hotel.name,
+        message: `🏨 ${hotel.name}\n📍 ${displayLocation}\n💰 ₹${pricePerNight.toLocaleString(
+          "en-IN"
+        )} / night (${selectedRoom})\n\nBook on ToLetHub (Zero Brokerage)`,
+      });
+    } catch (_) {
+      setInfoModal({
+        title: "Could Not Share",
+        msg: "Sharing is not available on this device right now.",
+      });
+    }
+  };
 
   const handleConfirmBooking = async () => {
     const cleanPhone = guestPhone.replace(/\D/g, "");
@@ -88,9 +196,17 @@ export default function HotelDetailsScreen({
       return;
     }
 
+    if (!dateValidation.valid) {
+      setInfoModal({
+        title: "Invalid Dates",
+        msg: dateValidation.warning,
+      });
+      return;
+    }
+
     setSubmitting(true);
     try {
-      await onBookHotel({
+      await onBookHotel?.({
         hotelId: hotel.id,
         hotelName: hotel.name,
         city: hotel.city || "",
@@ -107,9 +223,9 @@ export default function HotelDetailsScreen({
         estimatedTotal,
       });
 
-      setSubmitting(false);
+      setBookingSent(true);
       setInfoModal({
-        title: "Booking Request Sent!",
+        title: "Booking Request Sent! 🎉",
         msg: `Your request for ${hotel.name} (${nights} ${
           nights === 1 ? "night" : "nights"
         }, ₹${estimatedTotal.toLocaleString(
@@ -117,12 +233,13 @@ export default function HotelDetailsScreen({
         )}) has been sent to the property owner.`,
         closeToBack: true,
       });
-    } catch (err) {
-      setSubmitting(false);
+    } catch (_) {
       setInfoModal({
         title: "Booking Error",
         msg: "Could not send booking request right now. Please try WhatsApp below or try again.",
       });
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -133,7 +250,7 @@ export default function HotelDetailsScreen({
 
     const msg = `Hi ${hotel.ownerName || "there"}, I would like to book *${
       hotel.name
-    }* (${hotel.city}) via ToLetHub.\n\n• Room: ${selectedRoom}\n• Check-in: ${checkInDate}\n• Check-out: ${checkOutDate} (${nights} ${
+    }* (${hotel.city || "India"}) via ToLetHub.\n\n• Room: ${selectedRoom}\n• Check-in: ${checkInDate}\n• Check-out: ${checkOutDate} (${nights} ${
       nights === 1 ? "night" : "nights"
     })\n• Guests: ${guestsCount} | Rooms: ${roomsCount}\n• Estimated Total: ₹${estimatedTotal.toLocaleString(
       "en-IN"
@@ -152,8 +269,18 @@ export default function HotelDetailsScreen({
     });
   };
 
+  const handleCallHotel = () => {
+    const tel = (hotel.ownerPhone || "+919848011223").replace(/[^0-9+]/g, "");
+    Linking.openURL(`tel:${tel}`).catch(() => {
+      setInfoModal({
+        title: "Hotel Contact",
+        msg: `Phone: ${hotel.ownerPhone || "+91 98480 11223"}`,
+      });
+    });
+  };
+
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={["top"]}>
       <StatusBar backgroundColor="#0F172A" barStyle="light-content" />
 
       {/* TOP BAR */}
@@ -178,6 +305,7 @@ export default function HotelDetailsScreen({
       </View>
 
       <ScrollView
+        ref={scrollRef}
         contentContainerStyle={styles.scrollBody}
         showsVerticalScrollIndicator={false}
       >
@@ -186,11 +314,7 @@ export default function HotelDetailsScreen({
           <View style={[isDesktop && { flex: 1.35 }]}>
             <View style={styles.heroCard}>
               <Image
-                source={{
-                  uri:
-                    hotel.image ||
-                    "https://images.unsplash.com/photo-1566073771259-6a8506099945?w=800",
-                }}
+                source={{ uri: galleryImages[activePhotoIndex] || FALLBACK_HOTEL_IMAGE }}
                 style={styles.heroImg}
               />
               {hotel.rating ? (
@@ -198,13 +322,49 @@ export default function HotelDetailsScreen({
                   <Text style={styles.ratingText}>★ {hotel.rating}</Text>
                 </View>
               ) : null}
+              {galleryImages.length > 1 && (
+                <View style={styles.photoBadge}>
+                  <Text style={styles.photoBadgeText}>
+                    {activePhotoIndex + 1} / {galleryImages.length} photos
+                  </Text>
+                </View>
+              )}
             </View>
+
+            {galleryImages.length > 1 && (
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                style={styles.thumbRow}
+                contentContainerStyle={{ gap: 8 }}
+              >
+                {galleryImages.map((uri, idx) => (
+                  <Pressable
+                    key={`${uri}-${idx}`}
+                    onPress={() => setActivePhotoIndex(idx)}
+                    style={[
+                      styles.thumbWrap,
+                      idx === activePhotoIndex && styles.thumbWrapActive,
+                    ]}
+                  >
+                    <Image source={{ uri }} style={styles.thumbImg} />
+                  </Pressable>
+                ))}
+              </ScrollView>
+            )}
 
             <View style={styles.infoCard}>
               <Text style={styles.hotelName}>{hotel.name}</Text>
-              <Text style={styles.hotelLoc}>
-                📍 {hotel.location || `${hotel.city}, ${hotel.state}`}
-              </Text>
+              <Text style={styles.hotelLoc}>📍 {displayLocation}</Text>
+
+              <View style={styles.quickRow}>
+                <Pressable onPress={handleOpenMaps} style={styles.quickChip}>
+                  <Text style={styles.quickChipText}>🗺️ Open in Maps</Text>
+                </Pressable>
+                <Pressable onPress={handleShareStay} style={styles.quickChip}>
+                  <Text style={styles.quickChipText}>📤 Share Stay</Text>
+                </Pressable>
+              </View>
 
               <View style={styles.checkRow}>
                 <View style={styles.checkPill}>
@@ -250,13 +410,7 @@ export default function HotelDetailsScreen({
                     📞 {hotel.ownerPhone || "+91 98480 11223"}
                   </Text>
                 </View>
-                <Pressable
-                  onPress={() => {
-                    const tel = (hotel.ownerPhone || "").replace(/[^0-9+]/g, "");
-                    if (tel) Linking.openURL(`tel:${tel}`).catch(() => {});
-                  }}
-                  style={styles.callBtn}
-                >
+                <Pressable onPress={handleCallHotel} style={styles.callBtn}>
                   <Text style={styles.callBtnText}>Call</Text>
                 </Pressable>
               </View>
@@ -271,7 +425,9 @@ export default function HotelDetailsScreen({
                   ₹{pricePerNight.toLocaleString("en-IN")}
                   <Text style={styles.bookingPerNight}> / night</Text>
                 </Text>
-                <Text style={styles.bookingSub}>Instant request • No fees</Text>
+                <Text style={styles.bookingSub}>
+                  Instant request • Zero platform fees
+                </Text>
               </View>
 
               <Text style={styles.label}>Select Room Type</Text>
@@ -304,7 +460,7 @@ export default function HotelDetailsScreen({
                     style={styles.input}
                     value={checkInDate}
                     onChangeText={setCheckInDate}
-                    placeholder="2026-12-25"
+                    placeholder="2026-12-26"
                     placeholderTextColor="#94A3B8"
                   />
                 </View>
@@ -314,11 +470,15 @@ export default function HotelDetailsScreen({
                     style={styles.input}
                     value={checkOutDate}
                     onChangeText={setCheckOutDate}
-                    placeholder="2026-12-26"
+                    placeholder="2026-12-27"
                     placeholderTextColor="#94A3B8"
                   />
                 </View>
               </View>
+
+              {dateValidation.warning ? (
+                <Text style={styles.dateWarning}>⚠ {dateValidation.warning}</Text>
+              ) : null}
 
               <View style={styles.rowTwo}>
                 <View style={{ flex: 1 }}>
@@ -411,14 +571,18 @@ export default function HotelDetailsScreen({
                     ₹{estimatedTotal.toLocaleString("en-IN")}
                   </Text>
                 </View>
+                <Text style={styles.taxNote}>
+                  Final room taxes (if applicable) are settled directly at check-in.
+                </Text>
               </View>
 
               <Pressable
                 onPress={handleConfirmBooking}
-                disabled={submitting}
+                disabled={submitting || bookingSent}
                 style={({ hovered }) => [
                   styles.submitBtn,
-                  hovered && { backgroundColor: "#1E40AF" },
+                  bookingSent && { backgroundColor: "#10B981" },
+                  hovered && !bookingSent && { backgroundColor: "#1E40AF" },
                   submitting && { opacity: 0.7 },
                 ]}
               >
@@ -426,7 +590,9 @@ export default function HotelDetailsScreen({
                   <ActivityIndicator color="#FFFFFF" />
                 ) : (
                   <Text style={styles.submitBtnText}>
-                    Send Booking Request →
+                    {bookingSent
+                      ? "✓ Booking Request Sent"
+                      : "Send Booking Request →"}
                   </Text>
                 )}
               </Pressable>
@@ -438,16 +604,31 @@ export default function HotelDetailsScreen({
                   hovered && { backgroundColor: "#047857" },
                 ]}
               >
-                <Text style={styles.whatsappBtnText}>
-                  💬 Book via WhatsApp
-                </Text>
+                <Text style={styles.whatsappBtnText}>💬 Book via WhatsApp</Text>
               </Pressable>
             </View>
           </View>
         </View>
 
-        <View style={{ height: 32 }} />
+        <View style={{ height: isMobile ? 92 : 36 }} />
       </ScrollView>
+
+      {/* STICKY MOBILE BAR */}
+      {isMobile && (
+        <View style={styles.stickyBar}>
+          <Pressable onPress={handleWhatsAppBooking} style={styles.stickyWaBtn}>
+            <Text style={styles.stickyBtnText}>💬 WhatsApp</Text>
+          </Pressable>
+          <Pressable
+            onPress={() => scrollRef.current?.scrollToEnd({ animated: true })}
+            style={styles.stickyBookBtn}
+          >
+            <Text style={styles.stickyBtnText}>
+              {bookingSent ? "✓ Requested" : "Request Stay →"}
+            </Text>
+          </Pressable>
+        </View>
+      )}
 
       {/* WEB-SAFE INFO MODAL */}
       <Modal
@@ -508,7 +689,13 @@ const styles = StyleSheet.create({
     marginTop: 12,
   },
   backBtnText: { color: "#FFFFFF", fontWeight: "700", fontSize: 12 },
-  topTitle: { color: "#FFFFFF", fontSize: 16, fontWeight: "900", flex: 1, textAlign: "center" },
+  topTitle: {
+    color: "#FFFFFF",
+    fontSize: 16,
+    fontWeight: "900",
+    flex: 1,
+    textAlign: "center",
+  },
   catTopPill: {
     backgroundColor: "#1E293B",
     paddingHorizontal: 10,
@@ -527,7 +714,8 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     overflow: "hidden",
     position: "relative",
-    marginBottom: 14,
+    marginBottom: 10,
+    backgroundColor: "#CBD5E1",
   },
   heroImg: { width: "100%", height: 280 },
   ratingBadge: {
@@ -540,6 +728,27 @@ const styles = StyleSheet.create({
     borderRadius: 8,
   },
   ratingText: { color: "#FFFFFF", fontSize: 12, fontWeight: "900" },
+  photoBadge: {
+    position: "absolute",
+    bottom: 12,
+    left: 12,
+    backgroundColor: "rgba(15, 23, 42, 0.78)",
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 8,
+  },
+  photoBadgeText: { color: "#FFFFFF", fontSize: 11, fontWeight: "700" },
+  thumbRow: { marginBottom: 14 },
+  thumbWrap: {
+    width: 68,
+    height: 48,
+    borderRadius: 8,
+    overflow: "hidden",
+    borderWidth: 2,
+    borderColor: "transparent",
+  },
+  thumbWrapActive: { borderColor: "#2563EB" },
+  thumbImg: { width: "100%", height: "100%" },
 
   infoCard: {
     backgroundColor: "#FFFFFF",
@@ -551,6 +760,17 @@ const styles = StyleSheet.create({
   },
   hotelName: { fontSize: 22, fontWeight: "900", color: "#0F172A" },
   hotelLoc: { fontSize: 13.5, color: "#64748B", marginTop: 4 },
+
+  quickRow: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 12 },
+  quickChip: {
+    backgroundColor: "#EFF6FF",
+    borderWidth: 1,
+    borderColor: "#BFDBFE",
+    paddingHorizontal: 11,
+    paddingVertical: 7,
+    borderRadius: 20,
+  },
+  quickChipText: { color: "#1D4ED8", fontSize: 11.5, fontWeight: "800" },
 
   checkRow: {
     flexDirection: "row",
@@ -568,7 +788,12 @@ const styles = StyleSheet.create({
     padding: 11,
   },
   checkLabel: { fontSize: 10.5, fontWeight: "700", color: "#64748B" },
-  checkValue: { fontSize: 13.5, fontWeight: "900", color: "#0F172A", marginTop: 2 },
+  checkValue: {
+    fontSize: 13.5,
+    fontWeight: "900",
+    color: "#0F172A",
+    marginTop: 2,
+  },
 
   sectionTitle: {
     fontSize: 14.5,
@@ -624,7 +849,12 @@ const styles = StyleSheet.create({
   },
   bookingPrice: { fontSize: 22, fontWeight: "900", color: "#1D4ED8" },
   bookingPerNight: { fontSize: 13, fontWeight: "500", color: "#64748B" },
-  bookingSub: { fontSize: 11.5, color: "#10B981", fontWeight: "700", marginTop: 2 },
+  bookingSub: {
+    fontSize: 11.5,
+    color: "#10B981",
+    fontWeight: "700",
+    marginTop: 2,
+  },
 
   label: {
     fontSize: 12,
@@ -642,6 +872,12 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     fontSize: 13,
     color: "#0F172A",
+  },
+  dateWarning: {
+    fontSize: 11.5,
+    color: "#B45309",
+    fontWeight: "700",
+    marginTop: 6,
   },
   rowTwo: { flexDirection: "row", gap: 10 },
   roomWrap: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
@@ -701,6 +937,7 @@ const styles = StyleSheet.create({
   },
   totalLabel: { fontSize: 14, fontWeight: "900", color: "#0F172A" },
   totalVal: { fontSize: 17, fontWeight: "900", color: "#1D4ED8" },
+  taxNote: { fontSize: 10.5, color: "#64748B", marginTop: 6 },
 
   submitBtn: {
     backgroundColor: "#1D4ED8",
@@ -719,6 +956,35 @@ const styles = StyleSheet.create({
   },
   whatsappBtnText: { color: "#FFFFFF", fontWeight: "900", fontSize: 14 },
 
+  stickyBar: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: "#FFFFFF",
+    borderTopWidth: 1,
+    borderTopColor: "#E2E8F0",
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    flexDirection: "row",
+    gap: 10,
+  },
+  stickyWaBtn: {
+    flex: 1,
+    backgroundColor: "#059669",
+    paddingVertical: 12,
+    borderRadius: 10,
+    alignItems: "center",
+  },
+  stickyBookBtn: {
+    flex: 1.3,
+    backgroundColor: "#1D4ED8",
+    paddingVertical: 12,
+    borderRadius: 10,
+    alignItems: "center",
+  },
+  stickyBtnText: { color: "#FFFFFF", fontWeight: "900", fontSize: 13 },
+
   modalBackdrop: {
     flex: 1,
     backgroundColor: "rgba(15, 23, 42, 0.72)",
@@ -733,8 +999,18 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     padding: 20,
   },
-  modalTitle: { fontSize: 18, fontWeight: "900", color: "#0F172A", marginBottom: 8 },
-  modalMsg: { fontSize: 13.5, color: "#475569", lineHeight: 20, marginBottom: 18 },
+  modalTitle: {
+    fontSize: 18,
+    fontWeight: "900",
+    color: "#0F172A",
+    marginBottom: 8,
+  },
+  modalMsg: {
+    fontSize: 13.5,
+    color: "#475569",
+    lineHeight: 20,
+    marginBottom: 18,
+  },
   modalOkBtn: {
     backgroundColor: "#1D4ED8",
     paddingVertical: 12,
